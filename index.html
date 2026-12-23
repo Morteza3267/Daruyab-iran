@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#087f5b"><meta name="description" content="اسکن بارکد و ثبت قیمت محصولات داروکده">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>دارویاب ایران</title>
+<style>
+:root{font-family:Tahoma,Arial,sans-serif;color:#172b25;background:#f3f7f5}*{box-sizing:border-box}body{margin:0}.top{background:#087f5b;color:white;padding:24px 18px 30px;border-radius:0 0 24px 24px}.top h1{margin:0 0 7px;font-size:25px}.top p{margin:0;opacity:.9;font-size:13px}.wrap{max-width:620px;margin:auto;padding:16px}.card{background:white;border-radius:18px;padding:16px;margin:0 0 14px;box-shadow:0 3px 14px #1231}.field{width:100%;padding:14px;border:1px solid #d7e4de;border-radius:12px;font-size:16px;margin:8px 0}.btn{border:0;border-radius:12px;padding:13px 16px;background:#087f5b;color:white;font-weight:bold;font-size:15px;cursor:pointer}.btn.alt{background:#e5f3ed;color:#086447}.btn.red{background:#a52b36}.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}.muted{color:#64756d;font-size:12px;line-height:1.8}.price{font-size:22px;font-weight:bold;color:#087f5b}.item{border-top:1px solid #edf1ef;padding:12px 0}.item:first-child{border:0}.pill{display:inline-block;background:#e8f5ef;color:#08714f;padding:4px 8px;border-radius:20px;font-size:11px}.hidden{display:none}label{font-size:13px;font-weight:bold}h2{font-size:17px;margin:0 0 10px}a{color:#087f5b}#reader{width:100%;overflow:hidden;border-radius:12px;margin-top:10px}footer{text-align:center;padding:12px;color:#718078;font-size:11px}
+</style>
+</head>
+<body>
+<header class="top"><h1>دارویاب ایران</h1><p>اسکن بارکد، جست‌وجوی داروکده و ثبت تاریخچه قیمت</p></header>
+<main class="wrap">
+<section class="card">
+<h2>🔎 پیدا کردن محصول</h2>
+<label for="code">بارکد یا نام محصول</label><input id="code" class="field" placeholder="بارکد را وارد کن یا نام محصول را بنویس" autocomplete="off">
+<div class="row"><button class="btn" id="search">جست‌وجو در داروکده</button><button class="btn alt" id="scanBtn">اسکن با دوربین</button></div>
+<div id="reader" class="hidden"></div><p class="muted">برای اسکن دوربین، برنامه باید از یک نشانی امن HTTPS باز شود. در صورت پشتیبانی‌نشدن دوربین، بارکد را دستی وارد کن.</p>
+</section>
+<section class="card">
+<h2>💰 ثبت قیمت محصول</h2>
+<label>نام محصول</label><input id="pname" class="field" placeholder="مثلاً مولتی‌ویتامین">
+<label>بارکد (اختیاری)</label><input id="pcode" class="field" placeholder="بارکد محصول">
+<label>قیمت به تومان</label><input id="pprice" class="field" type="number" min="0" inputmode="numeric" placeholder="مثلاً ۳۵۰۰۰۰">
+<button class="btn" id="save" style="width:100%">ذخیره قیمت در تاریخچه</button>
+<p class="muted">قیمت‌ها در این نسخه به‌صورت دستی ثبت می‌شوند؛ هنوز اتصال رسمی/پایدار به داده‌های داروکده تأیید نشده است.</p>
+</section>
+<section class="card"><div class="row" style="align-items:center"><h2 style="margin:0">📈 تاریخچه قیمت‌ها</h2><button class="btn alt" id="export">خروجی CSV</button></div><div id="history" class="muted" style="margin-top:12px">هنوز قیمتی ثبت نشده است.</div></section>
+<section class="card"><h2>دسترسی سریع</h2><p class="muted">برای دیدن محصولات و قیمت‌های جاری، جست‌وجو در وب‌سایت داروکده باز می‌شود.</p><a href="https://www.darukade.com" target="_blank" rel="noopener">ورود به سایت داروکده ↗</a></section>
+<footer>نسخه آزمایشی ۰٫۱ · ابزار کمکی جست‌وجو و ثبت قیمت، نه سامانه رسمی داروکده</footer>
+</main>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);let scanner=null;const KEY='daruyab_history_v1';
+function records(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return []}}
+function render(){const arr=records();$('history').innerHTML=arr.length?arr.slice().reverse().map(x=>`<div class="item"><div><b>${esc(x.name)}</b> <span class="pill">${esc(x.code||'بدون بارکد')}</span></div><div class="price">${Number(x.price).toLocaleString('fa-IR')} تومان</div><div class="muted">${new Date(x.date).toLocaleString('fa-IR')}</div></div>`).join(''):'هنوز قیمتی ثبت نشده است.'}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('search').onclick=()=>{const q=$('code').value.trim();if(!q)return alert('نام محصول یا بارکد را وارد کن.');location.href='https://www.google.com/search?q='+encodeURIComponent('site:darukade.com '+q)};
+$('save').onclick=()=>{const name=$('pname').value.trim(),price=Number($('pprice').value);if(!name||!price||price<0)return alert('نام محصول و قیمت معتبر را وارد کن.');const arr=records();arr.push({name,code:$('pcode').value.trim(),price,date:new Date().toISOString()});localStorage.setItem(KEY,JSON.stringify(arr));$('pname').value='';$('pcode').value='';$('pprice').value='';render();alert('قیمت در همین دستگاه ذخیره شد.')};
+$('scanBtn').onclick=async()=>{if(!window.Html5Qrcode)return alert('کتابخانه اسکن بارکد بارگذاری نشد. اتصال اینترنت را بررسی کن.');$('reader').classList.remove('hidden');if(!scanner)scanner=new Html5Qrcode('reader');try{await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:240,height:150}},async text=>{$('code').value=text;$('pcode').value=text;await scanner.stop();$('reader').classList.add('hidden');},()=>{});}catch(e){alert('دسترسی دوربین ممکن نیست. اجازه دوربین بده یا بارکد را دستی وارد کن.')}};
+$('export').onclick=()=>{const rows=[['name','barcode','price_toman','date'],...records().map(x=>[x.name,x.code,x.price,x.date])];const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='daruyab-price-history.csv';a.click();URL.revokeObjectURL(a.href)};
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));render();
+</script>
+</body></html>
