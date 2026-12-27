@@ -24,7 +24,15 @@ button.danger{background:#a33d3d}
 #reader{width:100%;margin-top:12px}
 .hidden{display:none}
 </style>
+ <link rel="manifest" href="manifest.webmanifest">
 </head>
+ <script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js");
+  });
+}
+</script>
 <body>
 <header>
 <h1>دارویاب ایران</h1>
