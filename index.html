@@ -237,81 +237,128 @@ $("saveProfile").addEventListener("click",()=>{
 });
 async function loadZXing(){
  if(window.ZXing&&window.ZXing.BrowserMultiFormatReader)return;
- await new Promise((resolve,reject)=>{
-  const old=document.querySelector('script[data-zxing="1"]');
-  if(old){old.addEventListener("load",resolve,{once:true});old.addEventListener("error",reject,{once:true});return}
-  const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";script.dataset.zxing="1";script.onload=resolve;script.onerror=reject;document.head.appendChild(script);
- });
+ let script=document.querySelector('script[data-zxing="1"]');
+ if(!script){
+  script=document.createElement("script");
+  script.src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";
+  script.dataset.zxing="1";
+  const loaded=new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject});
+  document.head.appendChild(script);
+  await loaded;
+ }else if(!window.ZXing){
+  await new Promise((resolve,reject)=>{
+   if(script.dataset.loaded==="1"){resolve();return}
+   script.addEventListener("load",resolve,{once:true});
+   script.addEventListener("error",reject,{once:true});
+  });
+ }
  if(!window.ZXing||!window.ZXing.BrowserMultiFormatReader)throw new Error("کتابخانه اسکن بارگذاری نشد");
 }
+let nativeDetector=null,nativeScanBusy=false,nativeScanFrame=0,nativeCanvas=null;
 async function startScanner(target){
  stopScanner();
  scannerTarget=target;
  $("scannerPanel").hidden=false;
- $("scannerMessage").textContent="در حال آماده‌سازی دوربین و اسکنر QR…";
+ $("scannerMessage").textContent="در حال روشن کردن دوربین…";
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-  $("scannerMessage").textContent="این مرورگر به دوربین دسترسی نمی‌دهد. سایت را با Chrome و از طریق HTTPS باز کنید.";
+  $("scannerMessage").textContent="دسترسی دوربین در این مرورگر فعال نیست؛ سایت را در Chrome و با HTTPS باز کنید.";
   return;
  }
  try{
-  await loadZXing();
-  const hints=new Map();
-  if(ZXing.DecodeHintType&&ZXing.BarcodeFormat){
-   hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[
-    ZXing.BarcodeFormat.QR_CODE,ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,
-    ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E,ZXing.BarcodeFormat.CODE_128,
-    ZXing.BarcodeFormat.CODE_39,ZXing.BarcodeFormat.ITF,ZXing.BarcodeFormat.DATA_MATRIX
-   ]);
-   hints.set(ZXing.DecodeHintType.TRY_HARDER,true);
-  }
-  scannerReader=new ZXing.BrowserMultiFormatReader(hints,140);
-  const constraints={
-   audio:false,
-   video:{
-    facingMode:{ideal:"environment"},
-    width:{ideal:1280},height:{ideal:720},
-    frameRate:{ideal:30,max:30}
-   }
-  };
-  $("scannerVideo").setAttribute("autofocus","autofocus");
-  scannerControls=await scannerReader.decodeFromConstraints(constraints,$("scannerVideo"),(result,error)=>{
-   if(result&&result.getText){
-    const value=result.getText().trim();
-    if(value){
-     const targetNow=scannerTarget;
-     $(targetNow).value=value;
-     $("scannerMessage").textContent="کد شناسایی شد: "+value;
-     stopScanner();
-     $("scannerPanel").hidden=true;
-     if(targetNow==="search"){searchProduct();$("search").focus()}
-     else if(targetNow==="barcode"){$("productPrice").focus()}
-    }
-   }else if(error&&error.name!=="NotFoundException"&&error.name!=="ChecksumException"&&error.name!=="FormatException"){
-    $("scannerMessage").textContent="در حال اسکن… دوربین را ثابت نگه دارید و کد را داخل کادر قرار دهید.";
-   }
-  });
   const video=$("scannerVideo");
-  if(video.srcObject){
-   scannerStream=video.srcObject;
-   const track=scannerStream.getVideoTracks()[0];
-   if(track&&track.applyConstraints){
-    try{
-     const caps=track.getCapabilities?track.getCapabilities():{};
-     const advanced=[];
-     if(caps.focusMode&&caps.focusMode.includes("continuous"))advanced.push({focusMode:"continuous"});
-     if(caps.zoom){const z=caps.zoom;advanced.push({zoom:Math.min(z.max,Math.max(z.min,z.min+(z.max-z.min)*0.18))})}
-     if(advanced.length)await track.applyConstraints({advanced});
-    }catch(e){}
-   }
-  }
+  scannerStream=await navigator.mediaDevices.getUserMedia({
+   audio:false,
+   video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}}
+  });
+  video.srcObject=scannerStream;
+  video.setAttribute("playsinline","");
+  video.muted=true;
   await video.play();
-  $("scannerMessage").textContent="اسکن فعال است؛ کد را در مرکز تصویر و با فاصله حدود ۱۰ تا ۲۰ سانتی‌متر نگه دارید.";
+  const track=scannerStream.getVideoTracks()[0];
+  try{
+   const caps=track.getCapabilities?track.getCapabilities():{};
+   const advanced=[];
+   if(caps.focusMode&&caps.focusMode.includes("continuous"))advanced.push({focusMode:"continuous"});
+   if(caps.zoom){const z=caps.zoom;advanced.push({zoom:Math.min(z.max,Math.max(z.min,z.min+(z.max-z.min)*0.12))})}
+   if(advanced.length)await track.applyConstraints({advanced});
+  }catch(e){}
+  if("BarcodeDetector" in window){
+   let formats=["qr_code","ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf","data_matrix"];
+   try{
+    const supported=await BarcodeDetector.getSupportedFormats();
+    formats=formats.filter(x=>supported.includes(x));
+    if(!formats.length)throw new Error("No supported barcode formats");
+   }catch(e){formats=["qr_code"]}
+   nativeDetector=new BarcodeDetector({formats});
+   nativeCanvas=document.createElement("canvas");
+   nativeScanBusy=false;
+   $("scannerMessage").textContent="اسکن سریع فعال شد؛ کد را وسط تصویر و با فاصله مناسب نگه دارید.";
+   const scanFrame=async()=>{
+    if(!scannerStream||$("scannerPanel").hidden)return;
+    if(!nativeScanBusy&&video.readyState>=2){
+     nativeScanBusy=true;
+     try{
+      const w=video.videoWidth,h=video.videoHeight;
+      if(w&&h){
+       nativeCanvas.width=w;nativeCanvas.height=h;
+       nativeCanvas.getContext("2d",{willReadFrequently:true}).drawImage(video,0,0,w,h);
+       const hits=await nativeDetector.detect(nativeCanvas);
+       if(hits&&hits.length&&hits[0].rawValue){
+        acceptScannedValue(hits[0].rawValue);
+        nativeScanBusy=false;
+        return;
+       }
+      }
+     }catch(e){}
+     nativeScanBusy=false;
+    }
+    nativeScanFrame=requestAnimationFrame(scanFrame);
+   };
+   nativeScanFrame=requestAnimationFrame(scanFrame);
+  }else{
+   $("scannerMessage").textContent="در حال بارگذاری اسکنر سازگار…";
+   await loadZXing();
+   const hints=new Map();
+   if(ZXing.DecodeHintType&&ZXing.BarcodeFormat){
+    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[
+     ZXing.BarcodeFormat.QR_CODE,ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,
+     ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E,ZXing.BarcodeFormat.CODE_128,
+     ZXing.BarcodeFormat.CODE_39,ZXing.BarcodeFormat.ITF,ZXing.BarcodeFormat.DATA_MATRIX
+    ]);
+    hints.set(ZXing.DecodeHintType.TRY_HARDER,true);
+   }
+   scannerReader=new ZXing.BrowserMultiFormatReader(hints,100);
+   scannerControls=await scannerReader.decodeFromVideoElement(video,(result,error)=>{
+    if(result&&result.getText)acceptScannedValue(result.getText());
+   });
+   $("scannerMessage").textContent="اسکن فعال است؛ QR یا بارکد را در مرکز تصویر نگه دارید.";
+  }
  }catch(e){
   stopScanner();
-  $("scannerMessage").textContent="راه‌اندازی اسکنر ناموفق بود. اتصال اینترنت، مجوز دوربین و باز بودن سایت در Chrome را بررسی کنید. ("+(e&&e.name==="NotAllowedError"?"مجوز دوربین رد شده است":e&&e.name==="NotFoundError"?"دوربین پیدا نشد":"خطای راه‌اندازی دوربین")+")";
+  const reason=e&&e.name==="NotAllowedError"?"مجوز دوربین داده نشده است":e&&e.name==="NotFoundError"?"دوربین پیدا نشد":e&&e.name==="NotReadableError"?"دوربین توسط برنامه دیگری در حال استفاده است":"خطا در راه‌اندازی اسکنر";
+  $("scannerMessage").textContent=reason+"؛ مجوز دوربین و اتصال اینترنت را بررسی کنید.";
  }
 }
-function stopScanner(){if(scannerTimer)clearTimeout(scannerTimer);scannerTimer=null;if(scannerControls){try{scannerControls.stop()}catch(e){}scannerControls=null}if(scannerReader){try{scannerReader.reset()}catch(e){}scannerReader=null}const video=$("scannerVideo");if(video&&video.srcObject){video.srcObject.getTracks().forEach(t=>t.stop());video.srcObject=null}scannerStream=null}
+function acceptScannedValue(raw){
+ const value=String(raw||"").trim();
+ if(!value||!scannerTarget)return;
+ const targetNow=scannerTarget;
+ $(targetNow).value=value;
+ $("scannerMessage").textContent="کد شناسایی شد و در فیلد برنامه قرار گرفت.";
+ stopScanner();
+ $("scannerPanel").hidden=true;
+ if(targetNow==="search"){searchProduct();$("search").focus()}
+ else if(targetNow==="barcode")$("productPrice").focus();
+}
+function stopScanner(){
+ if(nativeScanFrame)cancelAnimationFrame(nativeScanFrame);
+ nativeScanFrame=0;nativeScanBusy=false;nativeDetector=null;nativeCanvas=null;
+ if(scannerControls){try{scannerControls.stop()}catch(e){}scannerControls=null}
+ if(scannerReader){try{scannerReader.reset()}catch(e){}scannerReader=null}
+ if(scannerStream){scannerStream.getTracks().forEach(t=>t.stop());scannerStream=null}
+ const video=$("scannerVideo");
+ if(video){video.pause();video.srcObject=null}
+}
 $("stopScanner").addEventListener("click",()=>{stopScanner();$("scannerPanel").hidden=true});
 function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function save(){localStorage.setItem("products",JSON.stringify(products));render()}
