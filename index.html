@@ -435,13 +435,10 @@ async function searchProduct(){
  if(!q){host.innerHTML='<div class="search-result-empty">نام محصول یا بارکد را وارد کن.</div>';return}
  const normalized=q.toLocaleLowerCase().replace(/\s+/g,"");
  const matches=products.filter(p=>{
-  const name=String(p.name||"").toLocaleLowerCase().replace(/\\s+/g,"");
+  const name=String(p.name||"").toLocaleLowerCase().replace(/\s+/g,"");
   const code=String(p.barcode||"").toLocaleLowerCase();
   return name.includes(normalized)||code===q.toLocaleLowerCase()||code.includes(q);
  });
- if(matches.length){
-  host.innerHTML=matches.map(p=>'<div class="search-result-card"><strong>'+escapeHTML(p.name||"محصول بدون نام")+'</strong><br><span class="item-price">'+(p.price!=null?Number(p.price).toLocaleString("fa-IR")+" تومان":"قیمت ثبت نشده")+'</span>'+(p.expiry?'<br>تاریخ انقضا: '+escapeHTML(p.expiry):'<br>تاریخ انقضا ثبت نشده')+'<br><small>این محصول در فهرست همین دستگاه ذخیره شده است.</small></div>').join("");
- }
  if(matches.length){
   host.innerHTML=matches.map(p=>'<div class="search-result-card"><strong>'+escapeHTML(p.name||"محصول بدون نام")+'</strong><br><span class="item-price result-number">'+(p.price!=null?Number(p.price).toLocaleString("fa-IR")+" تومان":"قیمت ثبت نشده")+'</span>'+(p.expiry?'<br>تاریخ انقضا: '+escapeHTML(p.expiry):'<br>تاریخ انقضا ثبت نشده')+'<br><small>این محصول در فهرست همین دستگاه ذخیره شده است.</small></div>').join("");
  }
