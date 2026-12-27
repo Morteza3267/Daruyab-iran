@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#087e70">
+<link rel="icon" type="image/svg+xml" href="./logo.svg">
+<link rel="manifest" href="./site.webmanifest">
 <title>دارویاب ایران</title>
 <style>
 :root{--accent:#087e70;--accent-dark:#06685d;--page:#f1f6f5;--card:#fff;--ink:#183b35;--muted:#71827e;--line:#e4eeeb;--shadow:0 3px 14px #002d2412}
@@ -57,7 +59,7 @@ body.soft{--page:#f5f0e7;--card:#fffdf8;--ink:#40382f;--muted:#817769;--line:#ee
  <div class="setting"><label for="accentChoice">رنگ اصلی برنامه</label><select id="accentChoice"><option value="#087e70">سبز دارویی</option><option value="#1769aa">آبی اطمینان</option><option value="#6b55a1">بنفش</option><option value="#c06a28">نارنجی</option><option value="custom">انتخاب رنگ دلخواه</option></select><input id="customAccent" type="color" value="#087e70" aria-label="رنگ دلخواه"></div>
  <div class="setting"><label for="fontChoice">فونت برنامه</label><select id="fontChoice"><option value="Tahoma">Tahoma</option><option value="Arial">Arial</option><option value="Verdana">Verdana</option><option value="Georgia">Georgia</option><option value="sans-serif">فونت پیش‌فرض دستگاه</option></select><p class="setting-note">در صورت نصب فونت فارسی دلخواه روی دستگاه، می‌توانیم در نسخه بعدی آن را هم اضافه کنیم.</p></div>
  <div class="setting"><label for="backgroundChoice">زمینه برنامه</label><select id="backgroundChoice"><option value="plain">ساده</option><option value="soft">ملایم</option><option value="gradient">طیفی</option></select></div>
- <div class="setting"><div class="switch-row"><label for="soundChoice">صدای لمس دکمه‌ها</label><input id="soundChoice" type="checkbox" checked></div><p class="setting-note">با فعال بودن، هنگام لمس دکمه‌ها صدای کوتاه و ملایم پخش می‌شود.</p></div>
+ <div class="setting"><div class="switch-row"><label for="soundChoice">صدای لمس دکمه‌ها</label><input id="soundChoice" type="checkbox" checked></div><label for="soundVolume" style="margin-top:10px">شدت صدا: <span id="soundVolumeValue">۵۰٪</span></label><input id="soundVolume" type="range" min="0" max="100" step="5" value="50" style="padding:0;accent-color:var(--accent)"><p class="setting-note">شدت صدای کوتاه هنگام لمس دکمه‌ها را از صفر تا صد تنظیم کنید.</p></div>
  <div class="setting"><div class="switch-row"><label for="vibrationChoice">لرزش هنگام لمس (در گوشی‌های پشتیبانی‌شده)</label><input id="vibrationChoice" type="checkbox"></div></div>
  <div class="setting"><div class="switch-row"><label for="motionChoice">حرکت‌های نرم رابط کاربری</label><input id="motionChoice" type="checkbox" checked></div></div>
  <button id="saveSettings">ذخیره تنظیمات</button>
@@ -88,7 +90,7 @@ body.soft{--page:#f5f0e7;--card:#fffdf8;--ink:#40382f;--muted:#817769;--line:#ee
 </main>
 <script>
 let products=JSON.parse(localStorage.getItem("products")||"[]");
-const defaults={theme:"light",accent:"#087e70",font:"Tahoma",background:"plain",sound:true,vibration:false,motion:true};
+const defaults={theme:"light",accent:"#087e70",font:"Tahoma",background:"plain",sound:true,soundVolume:50,vibration:false,motion:true};
 let prefs={...defaults,...JSON.parse(localStorage.getItem("daruyabSettings")||"{}")};
 const $=id=>document.getElementById(id);
 function applySettings(){
@@ -108,18 +110,19 @@ function shadeColor(hex,percent){let n=parseInt(hex.slice(1),16),r=(n>>16)+perce
 function fillSettings(){
  $("themeChoice").value=prefs.theme;$("accentChoice").value=["#087e70","#1769aa","#6b55a1","#c06a28"].includes(prefs.accent)?prefs.accent:"custom";
  $("customAccent").value=prefs.accent;$("fontChoice").value=prefs.font;$("backgroundChoice").value=prefs.background;
- $("soundChoice").checked=prefs.sound;$("vibrationChoice").checked=prefs.vibration;$("motionChoice").checked=prefs.motion;
+ $("soundChoice").checked=prefs.sound;$("soundVolume").value=prefs.soundVolume;$("soundVolumeValue").textContent=Number(prefs.soundVolume).toLocaleString("fa-IR")+"٪";$("vibrationChoice").checked=prefs.vibration;$("motionChoice").checked=prefs.motion;
 }
 $("settingsTrigger").addEventListener("click",()=>{$("settingsPanel").hidden=!$("settingsPanel").hidden;fillSettings()});
 $("closeSettings").addEventListener("click",()=>$("settingsPanel").hidden=true);
 $("accentChoice").addEventListener("change",()=>{if($("accentChoice").value!=="custom")$("customAccent").value=$("accentChoice").value});
+$("soundVolume").addEventListener("input",()=>{$("soundVolumeValue").textContent=Number($("soundVolume").value).toLocaleString("fa-IR")+"٪"});
 $("saveSettings").addEventListener("click",()=>{
- prefs={theme:$("themeChoice").value,accent:$("accentChoice").value==="custom"?$("customAccent").value:$("accentChoice").value,font:$("fontChoice").value,background:$("backgroundChoice").value,sound:$("soundChoice").checked,vibration:$("vibrationChoice").checked,motion:$("motionChoice").checked};
+ prefs={theme:$("themeChoice").value,accent:$("accentChoice").value==="custom"?$("customAccent").value:$("accentChoice").value,font:$("fontChoice").value,background:$("backgroundChoice").value,sound:$("soundChoice").checked,soundVolume:Number($("soundVolume").value),vibration:$("vibrationChoice").checked,motion:$("motionChoice").checked};
  localStorage.setItem("daruyabSettings",JSON.stringify(prefs));applySettings();$("settingsMessage").textContent="تنظیمات با موفقیت ذخیره شد.";
 });
 function playTap(){
  if(!prefs.sound)return;
- try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ctx=new C(),osc=ctx.createOscillator(),gain=ctx.createGain();osc.type="sine";osc.frequency.setValueAtTime(660,ctx.currentTime);osc.frequency.exponentialRampToValueAtTime(440,ctx.currentTime+.055);gain.gain.setValueAtTime(.045,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.07);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.075);osc.onended=()=>ctx.close()}catch(e){}
+ try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ctx=new C(),osc=ctx.createOscillator(),gain=ctx.createGain();osc.type="sine";osc.frequency.setValueAtTime(660,ctx.currentTime);osc.frequency.exponentialRampToValueAtTime(440,ctx.currentTime+.055);const level=Math.max(0,Math.min(100,Number(prefs.soundVolume??50)))/100;if(level===0){ctx.close();return}gain.gain.setValueAtTime(.065*level,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.07);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.075);osc.onended=()=>ctx.close()}catch(e){}
 }
 document.addEventListener("click",e=>{if(e.target.closest("button")){playTap();if(prefs.vibration&&navigator.vibrate)navigator.vibrate(12)}});
 function save(){localStorage.setItem("products",JSON.stringify(products));render()}
