@@ -38,7 +38,7 @@ small,.muted{color:var(--muted)}
 .scanner-panel{position:fixed;inset:0;z-index:60;background:#071b18eF;display:flex;align-items:center;justify-content:center;padding:18px}
 .scanner-panel[hidden]{display:none}
 .scanner-box{width:min(520px,100%);background:var(--card);color:var(--ink);border-radius:18px;padding:16px;text-align:center}
-.scanner-box video{width:100%;max-height:55vh;object-fit:cover;background:#000;border-radius:12px;margin-top:12px}
+.scanner-box video{width:100%;max-height:58vh;min-height:240px;object-fit:contain;background:#000;border-radius:12px;margin-top:12px;transform:translateZ(0)}
 .scanner-box button{margin-top:8px}
 .profile-panel{position:fixed;z-index:30;top:70px;left:12px;width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 90px);overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:17px;box-shadow:0 14px 45px #001c1740}
 .profile-panel[hidden]{display:none}
@@ -183,12 +183,12 @@ input,select{background:rgba(255,255,255,.96);border-color:#c8dfec}
  <p class="setting-note">اطلاعات این بخش فعلاً فقط در حافظه همین دستگاه ذخیره می‌شود و حساب کاربری آنلاین ایجاد نمی‌کند.</p>
 </aside>
 <div class="scanner-panel" id="scannerPanel" hidden>
- <div class="scanner-box"><h3>اسکن بارکد یا کد QR محصول</h3><p class="setting-note" id="scannerMessage">دوربین را روبه‌روی بارکد یا QR نگه دارید.</p><video id="scannerVideo" playsinline muted></video><button type="button" id="stopScanner">بستن دوربین</button></div>
+ <div class="scanner-box"><h3>اسکن بارکد یا کد QR محصول</h3><p class="setting-note" id="scannerMessage">دوربین را روبه‌روی بارکد یا QR نگه دارید.</p><video id="scannerVideo" playsinline autoplay muted></video><button type="button" id="stopScanner">بستن دوربین</button></div>
 </div>
 <script>
 let products=JSON.parse(localStorage.getItem("products")||"[]");
 let profile=JSON.parse(localStorage.getItem("daruyabProfile")||"{}");
-let scannerStream=null,scannerTimer=null,scannerTarget=null,scannerControls=null;
+let scannerStream=null,scannerTimer=null,scannerTarget=null,scannerControls=null,scannerReader=null;
 const defaults={theme:"light",accent:"#087e70",font:"Tahoma",background:"plain",sound:true,soundVolume:50,vibration:false,motion:true};
 let prefs={...defaults,...JSON.parse(localStorage.getItem("daruyabSettings")||"{}")};
 const $=id=>document.getElementById(id);
@@ -235,32 +235,75 @@ $("saveProfile").addEventListener("click",()=>{
  profile={firstName:$("profileFirstName").value.trim(),lastName:$("profileLastName").value.trim(),phone:$("profilePhone").value.trim(),email:$("profileEmail").value.trim(),city:$("profileCity").value.trim(),role:$("profileRole").value,note:$("profileNote").value.trim(),notifyIncrease:$("notifyIncrease").checked,notifyDecrease:$("notifyDecrease").checked};
  localStorage.setItem("daruyabProfile",JSON.stringify(profile));$("profileMessage").textContent="پروفایل ذخیره شد.";
 });
+async function loadZXing(){
+ if(window.ZXing&&window.ZXing.BrowserMultiFormatReader)return;
+ await new Promise((resolve,reject)=>{
+  const old=document.querySelector('script[data-zxing="1"]');
+  if(old){old.addEventListener("load",resolve,{once:true});old.addEventListener("error",reject,{once:true});return}
+  const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";script.dataset.zxing="1";script.onload=resolve;script.onerror=reject;document.head.appendChild(script);
+ });
+ if(!window.ZXing||!window.ZXing.BrowserMultiFormatReader)throw new Error("کتابخانه اسکن بارگذاری نشد");
+}
 async function startScanner(target){
+ stopScanner();
  scannerTarget=target;
- if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$("scannerMessage").textContent="دسترسی دوربین در این مرورگر ممکن نیست؛ بارکد را دستی وارد کنید."; $("scannerPanel").hidden=false;return}
- if(!("BarcodeDetector" in window)){
-  $("scannerPanel").hidden=false;$("scannerMessage").textContent="در حال آماده‌سازی اسکنر بارکد و QR…";
-  try{
-   if(!window.ZXing){await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";script.onload=resolve;script.onerror=reject;document.head.appendChild(script)})}
-   if(!window.ZXing||!window.ZXing.BrowserMultiFormatReader)throw new Error("ZXing unavailable");
-   const reader=new ZXing.BrowserMultiFormatReader();
-   scannerControls=await reader.decodeFromVideoDevice(undefined,$("scannerVideo"),(result,error)=>{
-    if(result&&result.getText){$(scannerTarget).value=result.getText();stopScanner();$("scannerPanel").hidden=true}
-   });
-   $("scannerMessage").textContent="دوربین را روبه‌روی بارکد یا کد QR نگه دارید.";
-  }catch(e){$("scannerMessage").textContent="اسکنر در دسترس نیست؛ اتصال اینترنت و مجوز دوربین را بررسی کنید یا بارکد را دستی وارد کنید."}
+ $("scannerPanel").hidden=false;
+ $("scannerMessage").textContent="در حال آماده‌سازی دوربین و اسکنر QR…";
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+  $("scannerMessage").textContent="این مرورگر به دوربین دسترسی نمی‌دهد. سایت را با Chrome و از طریق HTTPS باز کنید.";
   return;
  }
  try{
-  const detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf","qr_code"]});
-  scannerStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
-  $("scannerVideo").srcObject=scannerStream;$("scannerPanel").hidden=false;$("scannerMessage").textContent="دوربین را روبه‌روی بارکد نگه دارید.";
-  await $("scannerVideo").play();
-  const scan=async()=>{if(!scannerStream)return;try{const codes=await detector.detect($("scannerVideo"));if(codes.length&&codes[0].rawValue){$(scannerTarget).value=codes[0].rawValue;stopScanner();$("scannerMessage").textContent="بارکد شناسایی شد.";$("scannerPanel").hidden=true;return}}catch(e){}scannerTimer=setTimeout(scan,220)};
-  scan();
- }catch(e){$("scannerPanel").hidden=false;$("scannerMessage").textContent="دسترسی دوربین داده نشد. مجوز دوربین را فعال کنید یا بارکد را دستی وارد کنید."}
+  await loadZXing();
+  const hints=new Map();
+  if(ZXing.DecodeHintType&&ZXing.BarcodeFormat){
+   hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[
+    ZXing.BarcodeFormat.QR_CODE,ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,
+    ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E,ZXing.BarcodeFormat.CODE_128,
+    ZXing.BarcodeFormat.CODE_39,ZXing.BarcodeFormat.ITF,ZXing.BarcodeFormat.DATA_MATRIX
+   ]);
+   hints.set(ZXing.DecodeHintType.TRY_HARDER,true);
+  }
+  scannerReader=new ZXing.BrowserMultiFormatReader(hints,140);
+  const constraints={
+   audio:false,
+   video:{
+    facingMode:{ideal:"environment"},
+    width:{ideal:1920},height:{ideal:1080},
+    frameRate:{ideal:30,max:30},
+    focusMode:{ideal:"continuous"}
+   }
+  };
+  $("scannerVideo").setAttribute("autofocus","autofocus");
+  scannerControls=await scannerReader.decodeFromConstraints(constraints,$("scannerVideo"),(result,error)=>{
+   if(result&&result.getText){
+    const value=result.getText().trim();
+    if(value){
+     $(scannerTarget).value=value;
+     $("scannerMessage").textContent="کد با موفقیت شناسایی شد.";
+     stopScanner();
+     $("scannerPanel").hidden=true;
+    }
+   }else if(error&&error.name!=="NotFoundException"&&error.name!=="ChecksumException"&&error.name!=="FormatException"){
+    $("scannerMessage").textContent="در حال اسکن… دوربین را ثابت نگه دارید و کد را داخل کادر قرار دهید.";
+   }
+  });
+  const video=$("scannerVideo");
+  if(video.srcObject){
+   scannerStream=video.srcObject;
+   const track=scannerStream.getVideoTracks()[0];
+   if(track&&track.applyConstraints){
+    try{await track.applyConstraints({advanced:[{focusMode:"continuous"}]})}catch(e){}
+   }
+  }
+  await video.play();
+  $("scannerMessage").textContent="اسکن فعال است؛ QR یا بارکد را واضح و کامل داخل تصویر نگه دارید. دوربین به‌صورت خودکار فوکوس می‌کند.";
+ }catch(e){
+  stopScanner();
+  $("scannerMessage").textContent="راه‌اندازی اسکنر ناموفق بود. اتصال اینترنت، مجوز دوربین و باز بودن سایت در Chrome را بررسی کنید. ("+(e&&e.name==="NotAllowedError"?"مجوز دوربین رد شده است":e&&e.name==="NotFoundError"?"دوربین پیدا نشد":"خطای راه‌اندازی دوربین")+")";
+ }
 }
-function stopScanner(){if(scannerTimer)clearTimeout(scannerTimer);scannerTimer=null;if(scannerControls){try{scannerControls.stop()}catch(e){}scannerControls=null}if(scannerStream){scannerStream.getTracks().forEach(t=>t.stop());scannerStream=null}if($("scannerVideo"))$("scannerVideo").srcObject=null}
+function stopScanner(){if(scannerTimer)clearTimeout(scannerTimer);scannerTimer=null;if(scannerControls){try{scannerControls.stop()}catch(e){}scannerControls=null}if(scannerReader){try{scannerReader.reset()}catch(e){}scannerReader=null}const video=$("scannerVideo");if(video&&video.srcObject){video.srcObject.getTracks().forEach(t=>t.stop());video.srcObject=null}scannerStream=null}
 $("stopScanner").addEventListener("click",()=>{stopScanner();$("scannerPanel").hidden=true});
 function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function save(){localStorage.setItem("products",JSON.stringify(products));render()}
