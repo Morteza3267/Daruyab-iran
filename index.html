@@ -1,28 +1,68 @@
-
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#087e70">
 <title>دارویاب ایران</title>
 <style>
+:root{--accent:#087e70;--accent-dark:#06685d;--page:#f1f6f5;--card:#fff;--ink:#183b35;--muted:#71827e;--line:#e4eeeb;--shadow:0 3px 14px #002d2412}
 *{box-sizing:border-box}
-body{margin:0;background:#f1f6f5;color:#183b35;font-family:Tahoma,sans-serif}
-header{background:#087e70;color:white;text-align:center;padding:25px}
-main{max-width:650px;margin:auto;padding:16px}
-.card{background:white;padding:18px;border-radius:14px;margin:14px 0;box-shadow:0 2px 9px #0001}
-input,button{width:100%;padding:14px;margin-top:10px;border-radius:9px;font-size:15px}
-input{border:1px solid #ccc}
-button{border:0;background:#087e70;color:white}
-.item{padding:12px;border-bottom:1px solid #eee}
-small{color:#71827e}
+body{margin:0;background:var(--page);color:var(--ink);font-family:Tahoma,sans-serif;transition:background .2s,color .2s}
+header{position:relative;background:linear-gradient(135deg,var(--accent),var(--accent-dark));color:white;text-align:center;padding:24px 72px 22px;box-shadow:0 4px 16px #003d3422}
+.brand{display:flex;align-items:center;justify-content:center;gap:12px}
+.brand img{width:72px;height:72px;object-fit:contain;filter:drop-shadow(0 3px 5px #003d3333)}
+.brand h1{font-size:clamp(22px,5vw,30px);margin:0}
+header p{margin:8px 0 0;opacity:.9}
+.settings-trigger{position:absolute;left:14px;top:14px;width:46px;height:46px;border:1px solid #ffffff55;background:#ffffff20;color:white;border-radius:14px;font-size:23px;cursor:pointer;display:grid;place-items:center}
+.settings-trigger:hover{background:#ffffff35;transform:rotate(18deg)}
+main{max-width:680px;margin:auto;padding:16px}
+.card{background:var(--card);padding:18px;border-radius:16px;margin:14px 0;box-shadow:var(--shadow);border:1px solid var(--line)}
+.card h3{margin:0 0 10px}
+input,button,select{width:100%;padding:13px;margin-top:10px;border-radius:10px;font-size:15px;font-family:inherit}
+input,select{border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{border:0;background:var(--accent);color:white;cursor:pointer;transition:filter .15s,transform .15s}
+button:active{transform:scale(.985)}
+button:hover{filter:brightness(.94)}
+.item{padding:12px;border-bottom:1px solid var(--line)}
+small,.muted{color:var(--muted)}
+.settings-panel{position:fixed;z-index:20;top:70px;left:12px;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 90px);overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:17px;box-shadow:0 14px 45px #001c1740}
+.settings-panel[hidden]{display:none}
+.settings-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.settings-head h2{font-size:18px;margin:0}
+.close-settings{width:34px;height:34px;padding:0;margin:0;background:var(--page);color:var(--ink);font-size:20px}
+.setting{padding:10px 0;border-bottom:1px solid var(--line)}
+.setting label{display:block;font-size:13px;font-weight:bold;margin-bottom:4px}
+.setting select,.setting input{margin-top:5px}
+.setting input[type=color]{height:42px;padding:4px}
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.switch-row label{margin:0}
+.switch-row input{width:22px;height:22px;margin:0;accent-color:var(--accent)}
+.setting-note{font-size:11px;color:var(--muted);line-height:1.8;margin:5px 0 0}
+#saveSettings{margin-top:14px}
+body.dark{--page:#101c1b;--card:#192927;--ink:#e7f4f0;--muted:#a6bbb4;--line:#2b403b;--shadow:0 3px 14px #0004}
+body.soft{--page:#f5f0e7;--card:#fffdf8;--ink:#40382f;--muted:#817769;--line:#eee5d8}
+@media(max-width:480px){header{padding:20px 62px 18px}.brand img{width:58px;height:58px}.card{padding:15px}}
 </style>
 </head>
 <body>
 <header>
-<h1>💊 دارویاب ایران</h1>
+<button class="settings-trigger" id="settingsTrigger" aria-label="باز کردن تنظیمات" title="تنظیمات">⚙</button>
+<div class="brand"><img src="./logo.svg" alt="لوگوی دارویاب ایران"><h1>دارویاب ایران</h1></div>
 <p>جست‌وجو و پایش قیمت دارو و مکمل</p>
 </header>
+<aside class="settings-panel" id="settingsPanel" hidden aria-label="تنظیمات برنامه">
+ <div class="settings-head"><h2>⚙ تنظیمات برنامه</h2><button class="close-settings" id="closeSettings" aria-label="بستن">×</button></div>
+ <div class="setting"><label for="themeChoice">حالت نمایش</label><select id="themeChoice"><option value="light">روشن</option><option value="dark">تیره</option><option value="soft">کرم ملایم</option><option value="system">مطابق دستگاه</option></select></div>
+ <div class="setting"><label for="accentChoice">رنگ اصلی برنامه</label><select id="accentChoice"><option value="#087e70">سبز دارویی</option><option value="#1769aa">آبی اطمینان</option><option value="#6b55a1">بنفش</option><option value="#c06a28">نارنجی</option><option value="custom">انتخاب رنگ دلخواه</option></select><input id="customAccent" type="color" value="#087e70" aria-label="رنگ دلخواه"></div>
+ <div class="setting"><label for="fontChoice">فونت برنامه</label><select id="fontChoice"><option value="Tahoma">Tahoma</option><option value="Arial">Arial</option><option value="Verdana">Verdana</option><option value="Georgia">Georgia</option><option value="sans-serif">فونت پیش‌فرض دستگاه</option></select><p class="setting-note">در صورت نصب فونت فارسی دلخواه روی دستگاه، می‌توانیم در نسخه بعدی آن را هم اضافه کنیم.</p></div>
+ <div class="setting"><label for="backgroundChoice">زمینه برنامه</label><select id="backgroundChoice"><option value="plain">ساده</option><option value="soft">ملایم</option><option value="gradient">طیفی</option></select></div>
+ <div class="setting"><div class="switch-row"><label for="soundChoice">صدای لمس دکمه‌ها</label><input id="soundChoice" type="checkbox" checked></div><p class="setting-note">با فعال بودن، هنگام لمس دکمه‌ها صدای کوتاه و ملایم پخش می‌شود.</p></div>
+ <div class="setting"><div class="switch-row"><label for="vibrationChoice">لرزش هنگام لمس (در گوشی‌های پشتیبانی‌شده)</label><input id="vibrationChoice" type="checkbox"></div></div>
+ <div class="setting"><div class="switch-row"><label for="motionChoice">حرکت‌های نرم رابط کاربری</label><input id="motionChoice" type="checkbox" checked></div></div>
+ <button id="saveSettings">ذخیره تنظیمات</button>
+ <p class="setting-note" id="settingsMessage" role="status"></p>
+</aside>
 <main>
 <section class="card">
 <h3>🔎 جست‌وجوی محصول</h3>
@@ -48,35 +88,45 @@ small{color:#71827e}
 </main>
 <script>
 let products=JSON.parse(localStorage.getItem("products")||"[]");
-
-function save(){
-localStorage.setItem("products",JSON.stringify(products));
-render();
+const defaults={theme:"light",accent:"#087e70",font:"Tahoma",background:"plain",sound:true,vibration:false,motion:true};
+let prefs={...defaults,...JSON.parse(localStorage.getItem("daruyabSettings")||"{}")};
+const $=id=>document.getElementById(id);
+function applySettings(){
+ document.body.classList.remove("dark","soft","gradient-bg");
+ const theme=prefs.theme==="system"?(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):prefs.theme;
+ if(theme==="dark")document.body.classList.add("dark");
+ if(theme==="soft")document.body.classList.add("soft");
+ document.documentElement.style.setProperty("--accent",prefs.accent);
+ document.documentElement.style.setProperty("--accent-dark",shadeColor(prefs.accent,-18));
+ document.body.style.fontFamily=prefs.font+",Tahoma,sans-serif";
+ if(prefs.background==="soft"&&theme!=="soft")document.documentElement.style.setProperty("--page","#edf5f2");
+ else if(prefs.background==="gradient")document.documentElement.style.setProperty("--page","linear-gradient(135deg,#e9f5f2,#eaf0fb)");
+ else if(theme!=="soft"&&theme!=="dark")document.documentElement.style.setProperty("--page","#f1f6f5");
+ document.body.style.transition=prefs.motion?"background .2s,color .2s":"none";
 }
-
-function searchProduct(){
-let q=document.getElementById("search").value.trim();
-document.getElementById("result").textContent=
-q ? "برای محصول «"+q+"» هنوز منبع قیمت متصل نشده است." :
-"نام محصول را وارد کنید.";
+function shadeColor(hex,percent){let n=parseInt(hex.slice(1),16),r=(n>>16)+percent,g=((n>>8)&255)+percent,b=(n&255)+percent;return "#"+(0x1000000+(Math.max(0,Math.min(255,r))<<16)+(Math.max(0,Math.min(255,g))<<8)+Math.max(0,Math.min(255,b))).toString(16).slice(1)}
+function fillSettings(){
+ $("themeChoice").value=prefs.theme;$("accentChoice").value=["#087e70","#1769aa","#6b55a1","#c06a28"].includes(prefs.accent)?prefs.accent:"custom";
+ $("customAccent").value=prefs.accent;$("fontChoice").value=prefs.font;$("backgroundChoice").value=prefs.background;
+ $("soundChoice").checked=prefs.sound;$("vibrationChoice").checked=prefs.vibration;$("motionChoice").checked=prefs.motion;
 }
-
-function addProduct(){
-let code=document.getElementById("barcode").value.trim();
-if(!code){alert("بارکد را وارد کنید");return;}
-products.push({barcode:code,date:new Date().toLocaleDateString("fa-IR")});
-save();
-document.getElementById("barcode").value="";
+$("settingsTrigger").addEventListener("click",()=>{$("settingsPanel").hidden=!$("settingsPanel").hidden;fillSettings()});
+$("closeSettings").addEventListener("click",()=>$("settingsPanel").hidden=true);
+$("accentChoice").addEventListener("change",()=>{if($("accentChoice").value!=="custom")$("customAccent").value=$("accentChoice").value});
+$("saveSettings").addEventListener("click",()=>{
+ prefs={theme:$("themeChoice").value,accent:$("accentChoice").value==="custom"?$("customAccent").value:$("accentChoice").value,font:$("fontChoice").value,background:$("backgroundChoice").value,sound:$("soundChoice").checked,vibration:$("vibrationChoice").checked,motion:$("motionChoice").checked};
+ localStorage.setItem("daruyabSettings",JSON.stringify(prefs));applySettings();$("settingsMessage").textContent="تنظیمات با موفقیت ذخیره شد.";
+});
+function playTap(){
+ if(!prefs.sound)return;
+ try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ctx=new C(),osc=ctx.createOscillator(),gain=ctx.createGain();osc.type="sine";osc.frequency.setValueAtTime(660,ctx.currentTime);osc.frequency.exponentialRampToValueAtTime(440,ctx.currentTime+.055);gain.gain.setValueAtTime(.045,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.07);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.075);osc.onended=()=>ctx.close()}catch(e){}
 }
-
-function render(){
-document.getElementById("products").innerHTML=
-products.map((p,i)=>
-'<div class="item">بارکد: '+p.barcode+
-'<br><small>'+p.date+'</small></div>'
-).join("") || "هنوز محصولی ثبت نشده است.";
-}
-render();
+document.addEventListener("click",e=>{if(e.target.closest("button")){playTap();if(prefs.vibration&&navigator.vibrate)navigator.vibrate(12)}});
+function save(){localStorage.setItem("products",JSON.stringify(products));render()}
+function searchProduct(){let q=$("search").value.trim();$("result").textContent=q?"برای محصول «"+q+"» هنوز منبع قیمت متصل نشده است.":"نام محصول را وارد کنید."}
+function addProduct(){let code=$("barcode").value.trim();if(!code){alert("بارکد را وارد کنید");return}products.push({barcode:code,date:new Date().toLocaleDateString("fa-IR")});save();$("barcode").value=""}
+function render(){$("products").innerHTML=products.map(p=>'<div class="item">بارکد: '+p.barcode+'<br><small>'+p.date+'</small></div>').join("")||"هنوز محصولی ثبت نشده است."}
+applySettings();fillSettings();render();
 </script>
 </body>
 </html>
