@@ -269,9 +269,8 @@ async function startScanner(target){
    audio:false,
    video:{
     facingMode:{ideal:"environment"},
-    width:{ideal:1920},height:{ideal:1080},
-    frameRate:{ideal:30,max:30},
-    focusMode:{ideal:"continuous"}
+    width:{ideal:1280},height:{ideal:720},
+    frameRate:{ideal:30,max:30}
    }
   };
   $("scannerVideo").setAttribute("autofocus","autofocus");
@@ -279,10 +278,13 @@ async function startScanner(target){
    if(result&&result.getText){
     const value=result.getText().trim();
     if(value){
-     $(scannerTarget).value=value;
-     $("scannerMessage").textContent="کد با موفقیت شناسایی شد.";
+     const targetNow=scannerTarget;
+     $(targetNow).value=value;
+     $("scannerMessage").textContent="کد شناسایی شد: "+value;
      stopScanner();
      $("scannerPanel").hidden=true;
+     if(targetNow==="search"){searchProduct();$("search").focus()}
+     else if(targetNow==="barcode"){$("productPrice").focus()}
     }
    }else if(error&&error.name!=="NotFoundException"&&error.name!=="ChecksumException"&&error.name!=="FormatException"){
     $("scannerMessage").textContent="در حال اسکن… دوربین را ثابت نگه دارید و کد را داخل کادر قرار دهید.";
@@ -293,11 +295,17 @@ async function startScanner(target){
    scannerStream=video.srcObject;
    const track=scannerStream.getVideoTracks()[0];
    if(track&&track.applyConstraints){
-    try{await track.applyConstraints({advanced:[{focusMode:"continuous"}]})}catch(e){}
+    try{
+     const caps=track.getCapabilities?track.getCapabilities():{};
+     const advanced=[];
+     if(caps.focusMode&&caps.focusMode.includes("continuous"))advanced.push({focusMode:"continuous"});
+     if(caps.zoom){const z=caps.zoom;advanced.push({zoom:Math.min(z.max,Math.max(z.min,z.min+(z.max-z.min)*0.18))})}
+     if(advanced.length)await track.applyConstraints({advanced});
+    }catch(e){}
    }
   }
   await video.play();
-  $("scannerMessage").textContent="اسکن فعال است؛ QR یا بارکد را واضح و کامل داخل تصویر نگه دارید. دوربین به‌صورت خودکار فوکوس می‌کند.";
+  $("scannerMessage").textContent="اسکن فعال است؛ کد را در مرکز تصویر و با فاصله حدود ۱۰ تا ۲۰ سانتی‌متر نگه دارید.";
  }catch(e){
   stopScanner();
   $("scannerMessage").textContent="راه‌اندازی اسکنر ناموفق بود. اتصال اینترنت، مجوز دوربین و باز بودن سایت در Chrome را بررسی کنید. ("+(e&&e.name==="NotAllowedError"?"مجوز دوربین رد شده است":e&&e.name==="NotFoundError"?"دوربین پیدا نشد":"خطای راه‌اندازی دوربین")+")";
