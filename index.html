@@ -44,6 +44,14 @@ small,.muted{color:var(--muted)}
 .product-modal-actions button{flex:1}
 .product-modal-actions .secondary{background:#71827e}
 .product-modal-box input{margin-top:8px}
+.search-modal{position:fixed;inset:0;z-index:75;background:#071b18b8;display:flex;align-items:center;justify-content:center;padding:16px}
+.search-modal[hidden]{display:none}
+.search-modal-box{width:min(440px,100%);max-height:85vh;overflow:auto;background:var(--card);color:var(--ink);border-radius:18px;padding:18px;box-shadow:0 18px 55px #0005}
+.search-modal-box h3{margin:0 0 8px;color:#0b6398}
+.search-result-card{margin-top:12px;padding:13px;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere;line-height:1.9}
+.search-result-card strong{font-size:16px}
+.search-result-empty{margin-top:12px;padding:12px;background:#f4f7f7;border-radius:12px;color:#526762;line-height:1.9;font-size:13px}
+.search-modal-box input{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:left}
 .scanner-panel{position:fixed;inset:0;z-index:60;background:#071b18eF;display:flex;align-items:center;justify-content:center;padding:18px}
 .scanner-panel[hidden]{display:none}
 .scanner-box{width:min(520px,100%);background:var(--card);color:var(--ink);border-radius:18px;padding:16px;text-align:center}
@@ -149,9 +157,9 @@ input,select{background:rgba(255,255,255,.96);border-color:#c8dfec}
 <main>
 <section class="card">
 <h3>🔎 جست‌وجوی محصول</h3>
-<div class="action-row"><input id="search" placeholder="نام دارو یا مکمل"><button type="button" onclick="startScanner('search')">📷 اسکن دوربین</button></div>
-<button onclick="searchProduct()">جست‌وجو</button>
-<p id="result"></p>
+<p class="muted">نام محصول را جست‌وجو کن یا بارکد آن را اسکن کن؛ نتیجه در یک پنجره کوچک نمایش داده می‌شود.</p>
+<button type="button" onclick="openSearchModal()">⌕ جست‌وجوی محصول</button>
+<button type="button" onclick="startScanner('search')">📷 اسکن برای جست‌وجو</button>
 </section>
 <section class="card">
 <h3>📷 ثبت محصول</h3>
@@ -190,6 +198,17 @@ input,select{background:rgba(255,255,255,.96);border-color:#c8dfec}
  <button id="saveProfile">ذخیره پروفایل</button><p class="setting-note" id="profileMessage" role="status"></p>
  <p class="setting-note">اطلاعات این بخش فعلاً فقط در حافظه همین دستگاه ذخیره می‌شود و حساب کاربری آنلاین ایجاد نمی‌کند.</p>
 </aside>
+<div class="search-modal" id="searchModal" hidden role="dialog" aria-modal="true" aria-labelledby="searchModalTitle">
+ <div class="search-modal-box">
+  <h3 id="searchModalTitle">جست‌وجوی محصول</h3>
+  <input id="searchQuery" type="search" placeholder="نام محصول یا بارکد" autocomplete="off">
+  <div class="product-modal-actions">
+   <button type="button" onclick="searchProduct()">جست‌وجو</button>
+   <button type="button" class="secondary" onclick="closeSearchModal()">بستن</button>
+  </div>
+  <div id="searchResults" aria-live="polite"></div>
+ </div>
+</div>
 <div class="product-modal" id="productModal" hidden role="dialog" aria-modal="true" aria-labelledby="productModalTitle">
  <div class="product-modal-box">
   <h3 id="productModalTitle">ثبت اطلاعات محصول</h3>
@@ -370,9 +389,7 @@ function acceptScannedValue(raw){
  stopScanner();
  $("scannerPanel").hidden=true;
  if(targetNow==="search"){
-  $("search").value=value;
-  searchProduct();
-  $("search").focus();
+  openSearchModal(value);
  }else if(targetNow==="barcode"){
   openProductModal(value);
  }
@@ -404,7 +421,30 @@ function stopScanner(){
 $("stopScanner").addEventListener("click",()=>{stopScanner();$("scannerPanel").hidden=true});
 function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function save(){localStorage.setItem("products",JSON.stringify(products));render()}
-function searchProduct(){let q=$("search").value.trim();$("result").textContent=q?"برای محصول «"+q+"» هنوز منبع قیمت متصل نشده است.":"نام محصول را وارد کنید."}
+function openSearchModal(query=""){
+ $("searchQuery").value=String(query||"");
+ $("searchResults").innerHTML="";
+ $("searchModal").hidden=false;
+ if(query)searchProduct();
+ else $("searchQuery").focus();
+}
+function closeSearchModal(){$("searchModal").hidden=true}
+function searchProduct(){
+ const q=$("searchQuery").value.trim();
+ const host=$("searchResults");
+ if(!q){host.innerHTML='<div class="search-result-empty">نام محصول یا بارکد را وارد کن.</div>';return}
+ const normalized=q.toLocaleLowerCase().replace(/\\s+/g,"");
+ const matches=products.filter(p=>{
+  const name=String(p.name||"").toLocaleLowerCase().replace(/\\s+/g,"");
+  const code=String(p.barcode||"").toLocaleLowerCase();
+  return name.includes(normalized)||code===q.toLocaleLowerCase()||code.includes(q);
+ });
+ if(matches.length){
+  host.innerHTML=matches.map(p=>'<div class="search-result-card"><strong>'+escapeHTML(p.name||"محصول بدون نام")+'</strong><br><span class="item-price">'+(p.price!=null?Number(p.price).toLocaleString("fa-IR")+" تومان":"قیمت ثبت نشده")+'</span>'+(p.expiry?'<br>تاریخ انقضا: '+escapeHTML(p.expiry):'<br>تاریخ انقضا ثبت نشده')+'<br><small>این محصول در فهرست همین دستگاه ذخیره شده است.</small></div>').join("");
+ }else{
+  host.innerHTML='<div class="search-result-empty">محصولی با این نام یا بارکد در فهرست ذخیره‌شده این دستگاه پیدا نشد.<br>اتصال به پایگاه اطلاعات آنلاین داروکده هنوز راه‌اندازی نشده؛ بنابراین فعلاً نمی‌توانم جزئیات محصولی را که در فهرستت نیست از اینترنت نمایش بدهم.</div>';
+ }
+}
 function addProduct(){
  let code=pendingProductBarcode,name=$("productName").value.trim(),price=$("productPrice").value.trim(),expiry=$("productExpiry").value;
  if(!name){alert("نام محصول را وارد کنید");return}
