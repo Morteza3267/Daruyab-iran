@@ -28,6 +28,30 @@ button:active{transform:scale(.985)}
 button:hover{filter:brightness(.94)}
 .item{padding:12px;border-bottom:1px solid var(--line)}
 small,.muted{color:var(--muted)}
+.profile-trigger{position:absolute;left:68px;top:14px;width:46px;height:46px;border:1px solid #ffffff55;background:#ffffff20;color:white;border-radius:14px;font-size:22px;cursor:pointer;display:grid;place-items:center}
+.profile-trigger:hover{background:#ffffff35}
+.action-row{display:flex;gap:8px;align-items:stretch}
+.action-row input{flex:1;min-width:0}
+.action-row button{width:auto;min-width:94px;padding:10px;font-size:13px}
+.primary-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.primary-fields input{min-width:0}
+.scanner-panel{position:fixed;inset:0;z-index:60;background:#071b18eF;display:flex;align-items:center;justify-content:center;padding:18px}
+.scanner-panel[hidden]{display:none}
+.scanner-box{width:min(520px,100%);background:var(--card);color:var(--ink);border-radius:18px;padding:16px;text-align:center}
+.scanner-box video{width:100%;max-height:55vh;object-fit:cover;background:#000;border-radius:12px;margin-top:12px}
+.scanner-box button{margin-top:8px}
+.profile-panel{position:fixed;z-index:30;top:70px;left:12px;width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 90px);overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:17px;box-shadow:0 14px 45px #001c1740}
+.profile-panel[hidden]{display:none}
+.profile-panel h2{font-size:18px;margin:0}
+.profile-section{padding:10px 0;border-bottom:1px solid var(--line)}
+.profile-section h3{font-size:14px;margin:0 0 6px}
+.profile-panel label{display:block;font-size:12px;font-weight:bold;margin-top:8px}
+.profile-panel input,.profile-panel select{margin-top:4px}
+.profile-panel .switch-row input{width:22px}
+.profile-head{display:flex;align-items:center;justify-content:space-between}
+.profile-close{width:34px;height:34px;padding:0;margin:0;background:var(--page);color:var(--ink);font-size:20px}
+.item-price{font-weight:bold;color:var(--accent)}
+@media(max-width:480px){.profile-trigger{left:66px}.primary-fields{grid-template-columns:1fr}}
 .settings-panel{position:fixed;z-index:20;top:70px;left:12px;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 90px);overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:17px;box-shadow:0 14px 45px #001c1740}
 .settings-panel[hidden]{display:none}
 .settings-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
@@ -50,6 +74,7 @@ body.soft{--page:#f5f0e7;--card:#fffdf8;--ink:#40382f;--muted:#817769;--line:#ee
 <body>
 <header>
 <button class="settings-trigger" id="settingsTrigger" aria-label="باز کردن تنظیمات" title="تنظیمات">⚙</button>
+<button class="profile-trigger" id="profileTrigger" aria-label="پروفایل" title="پروفایل">👤</button>
 <div class="brand"><img src="./logo.svg" alt="لوگوی دارویاب ایران"><h1>دارویاب ایران</h1></div>
 <p>جست‌وجو و پایش قیمت دارو و مکمل</p>
 </header>
@@ -68,14 +93,16 @@ body.soft{--page:#f5f0e7;--card:#fffdf8;--ink:#40382f;--muted:#817769;--line:#ee
 <main>
 <section class="card">
 <h3>🔎 جست‌وجوی محصول</h3>
-<input id="search" placeholder="نام دارو یا مکمل">
+<div class="action-row"><input id="search" placeholder="نام دارو یا مکمل"><button type="button" onclick="startScanner('search')">📷 اسکن دوربین</button></div>
 <button onclick="searchProduct()">جست‌وجو</button>
 <p id="result"></p>
 </section>
 <section class="card">
 <h3>📷 ثبت بارکد</h3>
-<input id="barcode" placeholder="شماره بارکد">
-<button onclick="addProduct()">ثبت محصول</button>
+<input id="productName" placeholder="نام محصول (مثلاً مولتی‌ویتامین)">
+<div class="action-row"><input id="barcode" inputmode="numeric" placeholder="شماره بارکد"><button type="button" onclick="startScanner('barcode')">📷 اسکن دوربین</button></div>
+<input id="productPrice" type="number" min="0" step="1" inputmode="numeric" placeholder="قیمت محصول به تومان">
+<button onclick="addProduct()">ثبت محصول و قیمت</button>
 </section>
 <section class="card">
 <h3>📊 محصولات ذخیره‌شده</h3>
@@ -88,8 +115,33 @@ body.soft{--page:#f5f0e7;--card:#fffdf8;--ink:#40382f;--muted:#817769;--line:#ee
 <small>بررسی تغییرات قیمت هر ۲۴ ساعت پس از راه‌اندازی سرور فعال می‌شود.</small>
 </section>
 </main>
+<aside class="profile-panel" id="profilePanel" hidden aria-label="پروفایل کاربر">
+ <div class="profile-head"><h2>👤 پروفایل کاربر</h2><button class="profile-close" id="closeProfile" aria-label="بستن">×</button></div>
+ <div class="profile-section"><h3>اطلاعات حساب</h3>
+  <label for="profileFirstName">نام</label><input id="profileFirstName" autocomplete="given-name" placeholder="نام">
+  <label for="profileLastName">نام خانوادگی</label><input id="profileLastName" autocomplete="family-name" placeholder="نام خانوادگی">
+  <label for="profilePhone">شماره همراه</label><input id="profilePhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="شماره همراه">
+  <label for="profileEmail">ایمیل</label><input id="profileEmail" type="email" autocomplete="email" placeholder="ایمیل (اختیاری)">
+ </div>
+ <div class="profile-section"><h3>اطلاعات تکمیلی</h3>
+  <label for="profileCity">شهر</label><input id="profileCity" placeholder="شهر محل سکونت">
+  <label for="profileRole">نوع کاربری</label><select id="profileRole"><option value="consumer">مصرف‌کننده</option><option value="pharmacist">داروساز</option><option value="pharmacy">داروخانه</option><option value="other">سایر</option></select>
+  <label for="profileNote">یادداشت</label><input id="profileNote" placeholder="توضیحات دلخواه">
+ </div>
+ <div class="profile-section"><h3>اعلان‌های قیمت</h3>
+  <div class="switch-row"><label for="notifyIncrease">اطلاع از افزایش قیمت</label><input id="notifyIncrease" type="checkbox" checked></div>
+  <div class="switch-row"><label for="notifyDecrease">اطلاع از کاهش قیمت</label><input id="notifyDecrease" type="checkbox" checked></div>
+ </div>
+ <button id="saveProfile">ذخیره پروفایل</button><p class="setting-note" id="profileMessage" role="status"></p>
+ <p class="setting-note">اطلاعات این بخش فعلاً فقط در حافظه همین دستگاه ذخیره می‌شود و حساب کاربری آنلاین ایجاد نمی‌کند.</p>
+</aside>
+<div class="scanner-panel" id="scannerPanel" hidden>
+ <div class="scanner-box"><h3>اسکن بارکد محصول</h3><p class="setting-note" id="scannerMessage">دوربین را روبه‌روی بارکد نگه دارید.</p><video id="scannerVideo" playsinline muted></video><button type="button" id="stopScanner">بستن دوربین</button></div>
+</div>
 <script>
 let products=JSON.parse(localStorage.getItem("products")||"[]");
+let profile=JSON.parse(localStorage.getItem("daruyabProfile")||"{}");
+let scannerStream=null,scannerTimer=null,scannerTarget=null;
 const defaults={theme:"light",accent:"#087e70",font:"Tahoma",background:"plain",sound:true,soundVolume:50,vibration:false,motion:true};
 let prefs={...defaults,...JSON.parse(localStorage.getItem("daruyabSettings")||"{}")};
 const $=id=>document.getElementById(id);
@@ -125,10 +177,45 @@ function playTap(){
  try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ctx=new C(),osc=ctx.createOscillator(),gain=ctx.createGain();osc.type="sine";osc.frequency.setValueAtTime(660,ctx.currentTime);osc.frequency.exponentialRampToValueAtTime(440,ctx.currentTime+.055);const level=Math.max(0,Math.min(100,Number(prefs.soundVolume??50)))/100;if(level===0){ctx.close();return}gain.gain.setValueAtTime(.065*level,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.07);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.075);osc.onended=()=>ctx.close()}catch(e){}
 }
 document.addEventListener("click",e=>{if(e.target.closest("button")){playTap();if(prefs.vibration&&navigator.vibrate)navigator.vibrate(12)}});
+function loadProfile(){
+ const fields={profileFirstName:"firstName",profileLastName:"lastName",profilePhone:"phone",profileEmail:"email",profileCity:"city",profileRole:"role",profileNote:"note"};
+ Object.entries(fields).forEach(([id,key])=>$(id).value=profile[key]||"");
+ $("notifyIncrease").checked=profile.notifyIncrease!==false;$("notifyDecrease").checked=profile.notifyDecrease!==false;
+}
+$("profileTrigger").addEventListener("click",()=>{$("profilePanel").hidden=!$("profilePanel").hidden;loadProfile()});
+$("closeProfile").addEventListener("click",()=>$("profilePanel").hidden=true);
+$("saveProfile").addEventListener("click",()=>{
+ profile={firstName:$("profileFirstName").value.trim(),lastName:$("profileLastName").value.trim(),phone:$("profilePhone").value.trim(),email:$("profileEmail").value.trim(),city:$("profileCity").value.trim(),role:$("profileRole").value,note:$("profileNote").value.trim(),notifyIncrease:$("notifyIncrease").checked,notifyDecrease:$("notifyDecrease").checked};
+ localStorage.setItem("daruyabProfile",JSON.stringify(profile));$("profileMessage").textContent="پروفایل ذخیره شد.";
+});
+async function startScanner(target){
+ scannerTarget=target;
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$("scannerMessage").textContent="دسترسی دوربین در این مرورگر ممکن نیست؛ بارکد را دستی وارد کنید."; $("scannerPanel").hidden=false;return}
+ if(!("BarcodeDetector" in window)){ $("scannerMessage").textContent="قابلیت تشخیص بارکد در این مرورگر پشتیبانی نمی‌شود. می‌توانید بارکد را دستی وارد کنید."; $("scannerPanel").hidden=false;return}
+ try{
+  const detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf","qr_code"]});
+  scannerStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+  $("scannerVideo").srcObject=scannerStream;$("scannerPanel").hidden=false;$("scannerMessage").textContent="دوربین را روبه‌روی بارکد نگه دارید.";
+  await $("scannerVideo").play();
+  const scan=async()=>{if(!scannerStream)return;try{const codes=await detector.detect($("scannerVideo"));if(codes.length&&codes[0].rawValue){$(scannerTarget).value=codes[0].rawValue;stopScanner();$("scannerMessage").textContent="بارکد شناسایی شد.";$("scannerPanel").hidden=true;return}}catch(e){}scannerTimer=setTimeout(scan,220)};
+  scan();
+ }catch(e){$("scannerPanel").hidden=false;$("scannerMessage").textContent="دسترسی دوربین داده نشد. مجوز دوربین را فعال کنید یا بارکد را دستی وارد کنید."}
+}
+function stopScanner(){if(scannerTimer)clearTimeout(scannerTimer);scannerTimer=null;if(scannerStream){scannerStream.getTracks().forEach(t=>t.stop());scannerStream=null}if($("scannerVideo"))$("scannerVideo").srcObject=null}
+$("stopScanner").addEventListener("click",()=>{stopScanner();$("scannerPanel").hidden=true});
+function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function save(){localStorage.setItem("products",JSON.stringify(products));render()}
 function searchProduct(){let q=$("search").value.trim();$("result").textContent=q?"برای محصول «"+q+"» هنوز منبع قیمت متصل نشده است.":"نام محصول را وارد کنید."}
-function addProduct(){let code=$("barcode").value.trim();if(!code){alert("بارکد را وارد کنید");return}products.push({barcode:code,date:new Date().toLocaleDateString("fa-IR")});save();$("barcode").value=""}
-function render(){$("products").innerHTML=products.map(p=>'<div class="item">بارکد: '+p.barcode+'<br><small>'+p.date+'</small></div>').join("")||"هنوز محصولی ثبت نشده است."}
+function addProduct(){
+ let code=$("barcode").value.trim(),name=$("productName").value.trim(),price=$("productPrice").value.trim();
+ if(!code){alert("بارکد را وارد کنید");return}
+ if(!price||!Number.isFinite(Number(price))||Number(price)<0){alert("قیمت معتبر محصول را به تومان وارد کنید");return}
+ products.push({name,barcode:code,price:Number(price),date:new Date().toLocaleDateString("fa-IR")});save();
+ $("barcode").value="";$("productName").value="";$("productPrice").value="";
+}
+function render(){
+ $("products").innerHTML=products.map(p=>'<div class="item"><strong>'+escapeHTML(p.name||"محصول بدون نام")+'</strong><br>بارکد: '+escapeHTML(p.barcode)+'<br><span class="item-price">'+(p.price!=null?Number(p.price).toLocaleString("fa-IR")+" تومان":"قیمت ثبت نشده")+'</span><br><small>'+escapeHTML(p.date||"")+'</small></div>').join("")||"هنوز محصولی ثبت نشده است."
+}
 applySettings();fillSettings();render();
 </script>
 </body>
