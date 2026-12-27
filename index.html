@@ -48,7 +48,7 @@ small,.muted{color:var(--muted)}
 .search-modal[hidden]{display:none}
 .search-modal-box{width:min(440px,100%);max-height:85vh;overflow:auto;background:var(--card);color:var(--ink);border-radius:18px;padding:18px;box-shadow:0 18px 55px #0005}
 .search-modal-box h3{margin:0 0 8px;color:#0b6398}
-.search-result-card{margin-top:12px;padding:13px;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere;line-height:1.9}
+.search-result-card{margin-top:12px;padding:13px;border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere;word-break:break-word;min-width:0;max-width:100%;line-height:1.9;font-variant-numeric:tabular-nums}.search-result-card *{max-width:100%;overflow-wrap:anywhere}.search-result-card .result-number{direction:ltr;unicode-bidi:isolate;display:inline-block;max-width:100%;font-size:clamp(12px,3.5vw,15px)}
 .search-result-card strong{font-size:16px}
 .search-result-empty{margin-top:12px;padding:12px;background:#f4f7f7;border-radius:12px;color:#526762;line-height:1.9;font-size:13px}
 .search-modal-box input{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:left}
@@ -429,11 +429,11 @@ function openSearchModal(query=""){
  else $("searchQuery").focus();
 }
 function closeSearchModal(){$("searchModal").hidden=true}
-function searchProduct(){
+async function searchProduct(){
  const q=$("searchQuery").value.trim();
  const host=$("searchResults");
  if(!q){host.innerHTML='<div class="search-result-empty">نام محصول یا بارکد را وارد کن.</div>';return}
- const normalized=q.toLocaleLowerCase().replace(/\\s+/g,"");
+ const normalized=q.toLocaleLowerCase().replace(/\s+/g,"");
  const matches=products.filter(p=>{
   const name=String(p.name||"").toLocaleLowerCase().replace(/\\s+/g,"");
   const code=String(p.barcode||"").toLocaleLowerCase();
@@ -441,8 +441,28 @@ function searchProduct(){
  });
  if(matches.length){
   host.innerHTML=matches.map(p=>'<div class="search-result-card"><strong>'+escapeHTML(p.name||"محصول بدون نام")+'</strong><br><span class="item-price">'+(p.price!=null?Number(p.price).toLocaleString("fa-IR")+" تومان":"قیمت ثبت نشده")+'</span>'+(p.expiry?'<br>تاریخ انقضا: '+escapeHTML(p.expiry):'<br>تاریخ انقضا ثبت نشده')+'<br><small>این محصول در فهرست همین دستگاه ذخیره شده است.</small></div>').join("");
+ }
+ if(matches.length){
+  host.innerHTML=matches.map(p=>'<div class="search-result-card"><strong>'+escapeHTML(p.name||"محصول بدون نام")+'</strong><br><span class="item-price result-number">'+(p.price!=null?Number(p.price).toLocaleString("fa-IR")+" تومان":"قیمت ثبت نشده")+'</span>'+(p.expiry?'<br>تاریخ انقضا: '+escapeHTML(p.expiry):'<br>تاریخ انقضا ثبت نشده')+'<br><small>این محصول در فهرست همین دستگاه ذخیره شده است.</small></div>').join("");
+ }
+ const apiBase=localStorage.getItem("daruyabApiBaseUrl")||"";
+ if(apiBase){
+  host.insertAdjacentHTML("beforeend",'<div class="search-result-empty">در حال دریافت قیمت از داروکده…</div>');
+  try{
+   const response=await fetch(apiBase.replace(/\/$/,"")+"/api/search?q="+encodeURIComponent(q));
+   if(!response.ok)throw new Error("خطای سرور: "+response.status);
+   const data=await response.json();
+   const online=(data.results||[]);
+   if(online.length){
+    host.insertAdjacentHTML("beforeend",'<h4>نتایج آنلاین داروکده</h4>'+online.map(p=>'<div class="search-result-card"><strong>'+escapeHTML(p.name||"محصول داروکده")+'</strong><br><span class="item-price result-number">'+(p.price_toman!=null?Number(p.price_toman).toLocaleString("fa-IR")+" تومان":"قیمت در صفحه پیدا نشد")+'</span><br><a href="'+escapeHTML(p.url||"#")+'" target="_blank" rel="noopener">مشاهده محصول در داروکده</a></div>').join(""));
+   }else{
+    host.insertAdjacentHTML("beforeend",'<div class="search-result-empty">در صفحات بررسی‌شده داروکده نتیجه‌ای پیدا نشد. ممکن است محصول در صفحات دیگری از سایت باشد.</div>');
+   }
+  }catch(error){
+   host.insertAdjacentHTML("beforeend",'<div class="search-result-empty">اتصال به سرور قیمت برقرار نشد. آدرس سرور را بررسی کن.</div>');
+  }
  }else{
-  host.innerHTML='<div class="search-result-empty">محصولی با این نام یا بارکد در فهرست ذخیره‌شده این دستگاه پیدا نشد.<br>اتصال به پایگاه اطلاعات آنلاین داروکده هنوز راه‌اندازی نشده؛ بنابراین فعلاً نمی‌توانم جزئیات محصولی را که در فهرستت نیست از اینترنت نمایش بدهم.</div>';
+  host.insertAdjacentHTML("beforeend",'<div class="search-result-empty">برای نمایش قیمت زنده داروکده، ابتدا آدرس سرور API باید در تنظیمات اتصال ثبت شود. در حال حاضر فقط محصولات ذخیره‌شده روی این دستگاه قابل جست‌وجو هستند.</div>');
  }
 }
 function addProduct(){
