@@ -133,6 +133,12 @@ input,select{background:rgba(255,255,255,.96);border-color:#c8dfec}
  .hero-banner h2{max-width:100%}
  .card{padding:15px}
 }
+.app-tabs{display:flex;gap:8px;margin:4px 0 14px;padding:5px;background:#ffffffd9;border:1px solid #c8dfec;border-radius:14px;position:sticky;top:8px;z-index:10;backdrop-filter:blur(10px)}
+.app-tab{flex:1;margin:0;padding:12px 8px;background:transparent;color:#17609a;border:1px solid transparent;font-size:13px;font-weight:bold}
+.app-tab.active{background:linear-gradient(110deg,#078c83,#0872b5);color:white;box-shadow:0 3px 10px #07517a22}
+.tab-panel[hidden]{display:none}
+#darukadeResults{min-width:0;overflow-wrap:anywhere}
+#darukadeResults .search-result-card{background:#fff}
 </style>
 </head>
 <body>
@@ -155,6 +161,12 @@ input,select{background:rgba(255,255,255,.96);border-color:#c8dfec}
  <p class="setting-note" id="settingsMessage" role="status"></p>
 </aside>
 <main>
+<nav class="app-tabs" role="tablist" aria-label="بخش‌های برنامه">
+ <button type="button" class="app-tab active" id="tabMyBtn" role="tab" aria-selected="true" aria-controls="tabMy">دارویاب من</button>
+ <button type="button" class="app-tab" id="tabDarukadeBtn" role="tab" aria-selected="false" aria-controls="tabDarukade">جست‌وجو در داروکده</button>
+</nav>
+<div id="tabMy" class="tab-panel" role="tabpanel" aria-labelledby="tabMyBtn">
+<div id="tabMy" class="tab-panel" role="tabpanel" aria-labelledby="tabMyBtn">
 <section class="card">
 <h3>🔎 جست‌وجوی محصول</h3>
 <p class="muted">نام محصول را جست‌وجو کن یا بارکد آن را اسکن کن؛ نتیجه در یک پنجره کوچک نمایش داده می‌شود.</p>
@@ -176,6 +188,16 @@ input,select{background:rgba(255,255,255,.96);border-color:#c8dfec}
 <p>وضعیت اتصال به منبع قیمت:</p>
 <p id="status">در انتظار اتصال به داروکده</p>
 <small>بررسی تغییرات قیمت هر ۲۴ ساعت پس از راه‌اندازی سرور فعال می‌شود.</small>
+</section>
+</div>
+<section class="tab-panel" id="tabDarukade" role="tabpanel" aria-labelledby="tabDarukadeBtn" hidden>
+ <section class="card">
+  <h3>🔎 جست‌وجو در داروکده</h3>
+  <p class="muted">نام یا بخشی از نام محصول را وارد کن تا در داده‌های آنلاین داروکده جست‌وجو شود.</p>
+  <div class="action-row"><input id="darukadeQuery" type="search" placeholder="مثلاً ویتامین D3 یا زینک" autocomplete="off"><button type="button" id="darukadeSearchBtn" onclick="searchDarukade()">جست‌وجو</button></div>
+  <div id="darukadeResults" aria-live="polite"></div>
+  <p class="setting-note">توجه: پوشش فعلی جست‌وجو به صفحات فهرست بررسی‌شده توسط سرور محدود است و هنوز جست‌وجوی کامل همه محصولات تأیید نشده است.</p>
+ </section>
 </section>
 </main>
 <aside class="profile-panel" id="profilePanel" hidden aria-label="پروفایل کاربر">
@@ -419,6 +441,34 @@ function stopScanner(){
  if(video){video.pause();video.srcObject=null}
 }
 $("stopScanner").addEventListener("click",()=>{stopScanner();$("scannerPanel").hidden=true});
+
+function switchAppTab(which){
+ const mine=which==="my";
+ $("tabMy").hidden=!mine;$("tabDarukade").hidden=mine;
+ $("tabMyBtn").classList.toggle("active",mine);$("tabDarukadeBtn").classList.toggle("active",!mine);
+ $("tabMyBtn").setAttribute("aria-selected",String(mine));$("tabDarukadeBtn").setAttribute("aria-selected",String(!mine));
+ if(!mine)$("darukadeQuery").focus();
+}
+async function searchDarukade(){
+ const q=$("darukadeQuery").value.trim(),host=$("darukadeResults");
+ if(q.length<2){host.innerHTML='<div class="search-result-empty">حداقل دو حرف از نام محصول را وارد کن.</div>';return}
+ const apiBase=localStorage.getItem("daruyabApiBaseUrl")||"";
+ if(!apiBase){host.innerHTML='<div class="search-result-empty">اتصال سرور هنوز تنظیم نشده است. پس از راه‌اندازی API رایگان، این بخش نتایج آنلاین داروکده را نمایش می‌دهد.</div>';return}
+ const btn=$("darukadeSearchBtn");btn.disabled=true;btn.textContent="در حال جست‌وجو…";
+ host.innerHTML='<div class="search-result-empty">در حال بررسی داروکده…</div>';
+ try{
+  const response=await fetch(apiBase.replace(/\/$/,"")+"/api/search?q="+encodeURIComponent(q));
+  if(!response.ok)throw new Error("HTTP "+response.status);
+  const data=await response.json(),items=data.results||[];
+  if(!items.length){host.innerHTML='<div class="search-result-empty">در صفحات بررسی‌شده نتیجه‌ای پیدا نشد. ممکن است محصول در صفحات دیگر داروکده باشد.</div>';return}
+  host.innerHTML='<p class="muted">تعداد نتایج: '+Number(data.count||items.length).toLocaleString("fa-IR")+'</p>'+items.map(p=>'<div class="search-result-card"><strong>'+escapeHTML(p.name||"محصول داروکده")+'</strong><br><span class="item-price result-number">'+(p.price_toman!=null?Number(p.price_toman).toLocaleString("fa-IR")+" تومان":"قیمت در صفحه پیدا نشد")+'</span><br><a href="'+escapeHTML(p.url||"#")+'" target="_blank" rel="noopener">مشاهده در داروکده</a></div>').join("")+(data.notice?'<p class="setting-note">'+escapeHTML(data.notice)+'</p>':"");
+ }catch(error){host.innerHTML='<div class="search-result-empty">ارتباط با سرور برقرار نشد. پس از راه‌اندازی API دوباره تلاش کن.</div>'}
+ finally{btn.disabled=false;btn.textContent="جست‌وجو"}
+}
+$("tabMyBtn").addEventListener("click",()=>switchAppTab("my"));
+$("tabDarukadeBtn").addEventListener("click",()=>switchAppTab("darukade"));
+$("darukadeQuery").addEventListener("keydown",e=>{if(e.key==="Enter")searchDarukade()});
+
 function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function save(){localStorage.setItem("products",JSON.stringify(products));render()}
 function openSearchModal(query=""){
