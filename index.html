@@ -69,6 +69,53 @@ small,.muted{color:var(--muted)}
 body.dark{--page:#101c1b;--card:#192927;--ink:#e7f4f0;--muted:#a6bbb4;--line:#2b403b;--shadow:0 3px 14px #0004}
 body.soft{--page:#f5f0e7;--card:#fffdf8;--ink:#40382f;--muted:#817769;--line:#eee5d8}
 @media(max-width:480px){header{padding:20px 62px 18px}.brand img{width:58px;height:58px}.card{padding:15px}}
+
+/* Pharmacy-inspired visual refresh */
+body{
+ background-color:#dceef8;
+ background-image:linear-gradient(180deg,rgba(218,241,252,.38),rgba(223,243,250,.72)),url("./medicine-background.svg");
+ background-size:cover;
+ background-position:center top;
+ background-attachment:fixed;
+}
+header{
+ background:linear-gradient(115deg,rgba(7,83,151,.91),rgba(0,143,130,.88));
+ backdrop-filter:blur(12px);
+ border-bottom:1px solid #ffffff55;
+}
+main{padding:16px 16px 34px}
+.hero-banner{
+ position:relative;overflow:hidden;min-height:180px;padding:24px 20px;
+ border-radius:24px;color:#073a73;
+ background:linear-gradient(105deg,rgba(255,255,255,.94),rgba(230,247,255,.77));
+ border:1px solid #ffffffd9;box-shadow:0 12px 32px #07517a20;
+}
+.hero-banner:after{
+ content:"";position:absolute;left:-18px;bottom:-50px;width:180px;height:180px;border-radius:50%;
+ background:radial-gradient(circle,#27b7b055 0 42%,transparent 43%);
+}
+.hero-banner h2{font-size:clamp(22px,5vw,30px);margin:0 0 12px;max-width:85%}
+.hero-banner p{margin:0;line-height:1.9;font-weight:bold;color:#17609a}
+.hero-pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.hero-pills span{background:#e2f5ef;color:#087e70;border:1px solid #bde8d9;border-radius:30px;padding:7px 12px;font-size:12px;font-weight:bold}
+.card{
+ background:rgba(255,255,255,.91);backdrop-filter:blur(13px);
+ border:1px solid rgba(255,255,255,.88);border-radius:22px;
+ box-shadow:0 10px 28px #06466c20;padding:19px;
+}
+.card h3{color:#104c82;font-size:18px}
+.action-row button{background:linear-gradient(135deg,#087eae,#0756b5);border-radius:12px}
+.card>button{background:linear-gradient(110deg,#078c83,#0872b5);font-weight:bold}
+input,select{background:rgba(255,255,255,.96);border-color:#c8dfec}
+.item{border-bottom-color:#dceaf2}
+.scanner-box{box-shadow:0 20px 60px #0005}
+.scanner-box h3{color:#0b6398}
+@media(max-width:480px){
+ main{padding:12px 12px 28px}
+ .hero-banner{min-height:160px;padding:20px 16px}
+ .hero-banner h2{max-width:100%}
+ .card{padding:15px}
+}
 </style>
 </head>
 <body>
@@ -98,9 +145,9 @@ body.soft{--page:#f5f0e7;--card:#fffdf8;--ink:#40382f;--muted:#817769;--line:#ee
 <p id="result"></p>
 </section>
 <section class="card">
-<h3>📷 ثبت بارکد</h3>
+<h3>📷 ثبت بارکد و قیمت محصول</h3>
 <input id="productName" placeholder="نام محصول (مثلاً مولتی‌ویتامین)">
-<div class="action-row"><input id="barcode" inputmode="numeric" placeholder="شماره بارکد"><button type="button" onclick="startScanner('barcode')">📷 اسکن دوربین</button></div>
+<div class="action-row"><input id="barcode" inputmode="text" placeholder="بارکد یا محتوای کد QR"><button type="button" onclick="startScanner('barcode')">📷 اسکن دوربین</button></div>
 <input id="productPrice" type="number" min="0" step="1" inputmode="numeric" placeholder="قیمت محصول به تومان">
 <button onclick="addProduct()">ثبت محصول و قیمت</button>
 </section>
@@ -136,7 +183,7 @@ body.soft{--page:#f5f0e7;--card:#fffdf8;--ink:#40382f;--muted:#817769;--line:#ee
  <p class="setting-note">اطلاعات این بخش فعلاً فقط در حافظه همین دستگاه ذخیره می‌شود و حساب کاربری آنلاین ایجاد نمی‌کند.</p>
 </aside>
 <div class="scanner-panel" id="scannerPanel" hidden>
- <div class="scanner-box"><h3>اسکن بارکد محصول</h3><p class="setting-note" id="scannerMessage">دوربین را روبه‌روی بارکد نگه دارید.</p><video id="scannerVideo" playsinline muted></video><button type="button" id="stopScanner">بستن دوربین</button></div>
+ <div class="scanner-box"><h3>اسکن بارکد یا کد QR محصول</h3><p class="setting-note" id="scannerMessage">دوربین را روبه‌روی بارکد یا QR نگه دارید.</p><video id="scannerVideo" playsinline muted></video><button type="button" id="stopScanner">بستن دوربین</button></div>
 </div>
 <script>
 let products=JSON.parse(localStorage.getItem("products")||"[]");
@@ -192,7 +239,7 @@ async function startScanner(target){
  scannerTarget=target;
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$("scannerMessage").textContent="دسترسی دوربین در این مرورگر ممکن نیست؛ بارکد را دستی وارد کنید."; $("scannerPanel").hidden=false;return}
  if(!("BarcodeDetector" in window)){
-  $("scannerPanel").hidden=false;$("scannerMessage").textContent="در حال آماده‌سازی اسکنر بارکد…";
+  $("scannerPanel").hidden=false;$("scannerMessage").textContent="در حال آماده‌سازی اسکنر بارکد و QR…";
   try{
    if(!window.ZXing){await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";script.onload=resolve;script.onerror=reject;document.head.appendChild(script)})}
    if(!window.ZXing||!window.ZXing.BrowserMultiFormatReader)throw new Error("ZXing unavailable");
@@ -200,7 +247,7 @@ async function startScanner(target){
    scannerControls=await reader.decodeFromVideoDevice(undefined,$("scannerVideo"),(result,error)=>{
     if(result&&result.getText){$(scannerTarget).value=result.getText();stopScanner();$("scannerPanel").hidden=true}
    });
-   $("scannerMessage").textContent="دوربین را روبه‌روی بارکد نگه دارید.";
+   $("scannerMessage").textContent="دوربین را روبه‌روی بارکد یا کد QR نگه دارید.";
   }catch(e){$("scannerMessage").textContent="اسکنر در دسترس نیست؛ اتصال اینترنت و مجوز دوربین را بررسی کنید یا بارکد را دستی وارد کنید."}
   return;
  }
