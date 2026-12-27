@@ -194,10 +194,10 @@ input,select{background:rgba(255,255,255,.96);border-color:#c8dfec}
  <div class="product-modal-box">
   <h3 id="productModalTitle">ثبت اطلاعات محصول</h3>
   <p id="scannedCodeNotice">بارکد شناسایی شد. اطلاعات محصول را وارد کن.</p>
-  <input id="productName" placeholder="نام محصول">
-  <input id="productPrice" type="number" min="0" step="1" inputmode="numeric" placeholder="قیمت به تومان">
+  <input id="productName" required placeholder="نام محصول">
+  <input id="productPrice" type="number" min="0" step="1" inputmode="numeric" required placeholder="قیمت به تومان">
   <label for="productExpiry" class="muted" style="display:block;margin:10px 2px 0;font-size:13px">تاریخ انقضا</label>
-  <input id="productExpiry" type="date">
+  <input id="productExpiry" type="date" required>
   <div class="product-modal-actions">
    <button type="button" onclick="addProduct()">ذخیره محصول</button>
    <button type="button" class="secondary" onclick="closeProductModal()">انصراف</button>
@@ -407,8 +407,9 @@ function save(){localStorage.setItem("products",JSON.stringify(products));render
 function searchProduct(){let q=$("search").value.trim();$("result").textContent=q?"برای محصول «"+q+"» هنوز منبع قیمت متصل نشده است.":"نام محصول را وارد کنید."}
 function addProduct(){
  let code=pendingProductBarcode,name=$("productName").value.trim(),price=$("productPrice").value.trim(),expiry=$("productExpiry").value;
- if(!code&&!name){alert("نام محصول را وارد کنید");return}
+ if(!name){alert("نام محصول را وارد کنید");return}
  if(!price||!Number.isFinite(Number(price))||Number(price)<0){alert("قیمت معتبر محصول را به تومان وارد کنید");return}
+ if(!expiry){alert("تاریخ انقضای محصول را انتخاب کنید");return}
  products.push({name,barcode:code,price:Number(price),expiry:expiry,createdAt:new Date().toLocaleDateString("fa-IR")});
  save();
  closeProductModal();
