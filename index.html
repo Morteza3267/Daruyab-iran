@@ -35,6 +35,15 @@ small,.muted{color:var(--muted)}
 .action-row button{width:auto;min-width:94px;padding:10px;font-size:13px}
 .primary-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .primary-fields input{min-width:0}
+.product-modal{position:fixed;inset:0;z-index:70;background:#071b18b8;display:flex;align-items:center;justify-content:center;padding:16px}
+.product-modal[hidden]{display:none}
+.product-modal-box{width:min(420px,100%);background:var(--card);color:var(--ink);border-radius:18px;padding:18px;box-shadow:0 18px 55px #0005}
+.product-modal-box h3{margin:0 0 6px;color:#0b6398}
+.product-modal-box p{font-size:12px;color:var(--muted);line-height:1.8;margin:0 0 10px}
+.product-modal-actions{display:flex;gap:8px;margin-top:8px}
+.product-modal-actions button{flex:1}
+.product-modal-actions .secondary{background:#71827e}
+.product-modal-box input{margin-top:8px}
 .scanner-panel{position:fixed;inset:0;z-index:60;background:#071b18eF;display:flex;align-items:center;justify-content:center;padding:18px}
 .scanner-panel[hidden]{display:none}
 .scanner-box{width:min(520px,100%);background:var(--card);color:var(--ink);border-radius:18px;padding:16px;text-align:center}
@@ -145,11 +154,10 @@ input,select{background:rgba(255,255,255,.96);border-color:#c8dfec}
 <p id="result"></p>
 </section>
 <section class="card">
-<h3>📷 ثبت بارکد و قیمت محصول</h3>
-<input id="productName" placeholder="نام محصول (مثلاً مولتی‌ویتامین)">
-<div class="action-row"><input id="barcode" inputmode="text" placeholder="بارکد یا محتوای کد QR"><button type="button" onclick="startScanner('barcode')">📷 اسکن دوربین</button></div>
-<input id="productPrice" type="number" min="0" step="1" inputmode="numeric" placeholder="قیمت محصول به تومان">
-<button onclick="addProduct()">ثبت محصول و قیمت</button>
+<h3>📷 ثبت محصول</h3>
+<p class="muted">برای ثبت، بارکد یا QR محصول را اسکن کن؛ کد به‌صورت خودکار و مخفی ذخیره می‌شود.</p>
+<button type="button" onclick="startScanner('barcode')">📷 اسکن و ثبت محصول</button>
+<button type="button" onclick="openProductModal('')">✍️ ثبت دستی محصول</button>
 </section>
 <section class="card">
 <h3>📊 محصولات ذخیره‌شده</h3>
@@ -182,6 +190,20 @@ input,select{background:rgba(255,255,255,.96);border-color:#c8dfec}
  <button id="saveProfile">ذخیره پروفایل</button><p class="setting-note" id="profileMessage" role="status"></p>
  <p class="setting-note">اطلاعات این بخش فعلاً فقط در حافظه همین دستگاه ذخیره می‌شود و حساب کاربری آنلاین ایجاد نمی‌کند.</p>
 </aside>
+<div class="product-modal" id="productModal" hidden role="dialog" aria-modal="true" aria-labelledby="productModalTitle">
+ <div class="product-modal-box">
+  <h3 id="productModalTitle">ثبت اطلاعات محصول</h3>
+  <p id="scannedCodeNotice">بارکد شناسایی شد. اطلاعات محصول را وارد کن.</p>
+  <input id="productName" placeholder="نام محصول">
+  <input id="productPrice" type="number" min="0" step="1" inputmode="numeric" placeholder="قیمت به تومان">
+  <label for="productExpiry" class="muted" style="display:block;margin:10px 2px 0;font-size:13px">تاریخ انقضا</label>
+  <input id="productExpiry" type="date">
+  <div class="product-modal-actions">
+   <button type="button" onclick="addProduct()">ذخیره محصول</button>
+   <button type="button" class="secondary" onclick="closeProductModal()">انصراف</button>
+  </div>
+ </div>
+</div>
 <div class="scanner-panel" id="scannerPanel" hidden>
  <div class="scanner-box"><h3>اسکن بارکد یا کد QR محصول</h3><p class="setting-note" id="scannerMessage">دوربین را روبه‌روی بارکد یا QR نگه دارید.</p><video id="scannerVideo" playsinline autoplay muted></video><button type="button" id="stopScanner">بستن دوربین</button></div>
 </div>
@@ -189,6 +211,7 @@ input,select{background:rgba(255,255,255,.96);border-color:#c8dfec}
 let products=JSON.parse(localStorage.getItem("products")||"[]");
 let profile=JSON.parse(localStorage.getItem("daruyabProfile")||"{}");
 let scannerStream=null,scannerTimer=null,scannerTarget=null,scannerControls=null,scannerReader=null;
+let pendingProductBarcode="";
 const defaults={theme:"light",accent:"#087e70",font:"Tahoma",background:"plain",sound:true,soundVolume:50,vibration:false,motion:true};
 let prefs={...defaults,...JSON.parse(localStorage.getItem("daruyabSettings")||"{}")};
 const $=id=>document.getElementById(id);
@@ -343,12 +366,31 @@ function acceptScannedValue(raw){
  const value=String(raw||"").trim();
  if(!value||!scannerTarget)return;
  const targetNow=scannerTarget;
- $(targetNow).value=value;
- $("scannerMessage").textContent="کد شناسایی شد و در فیلد برنامه قرار گرفت.";
+ $("scannerMessage").textContent="کد شناسایی شد.";
  stopScanner();
  $("scannerPanel").hidden=true;
- if(targetNow==="search"){searchProduct();$("search").focus()}
- else if(targetNow==="barcode")$("productPrice").focus();
+ if(targetNow==="search"){
+  $("search").value=value;
+  searchProduct();
+  $("search").focus();
+ }else if(targetNow==="barcode"){
+  openProductModal(value);
+ }
+}
+function openProductModal(code){
+ pendingProductBarcode=String(code||"").trim();
+ $("productName").value="";
+ $("productPrice").value="";
+ $("productExpiry").value="";
+ $("scannedCodeNotice").textContent=pendingProductBarcode
+  ?"بارکد با موفقیت خوانده شد؛ حالا نام، قیمت و تاریخ انقضا را وارد کن."
+  :"ثبت دستی محصول؛ اطلاعات را وارد کن.";
+ $("productModal").hidden=false;
+ $("productName").focus();
+}
+function closeProductModal(){
+ $("productModal").hidden=true;
+ pendingProductBarcode="";
 }
 function stopScanner(){
  if(nativeScanFrame)cancelAnimationFrame(nativeScanFrame);
@@ -364,14 +406,15 @@ function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":
 function save(){localStorage.setItem("products",JSON.stringify(products));render()}
 function searchProduct(){let q=$("search").value.trim();$("result").textContent=q?"برای محصول «"+q+"» هنوز منبع قیمت متصل نشده است.":"نام محصول را وارد کنید."}
 function addProduct(){
- let code=$("barcode").value.trim(),name=$("productName").value.trim(),price=$("productPrice").value.trim();
- if(!code){alert("بارکد را وارد کنید");return}
+ let code=pendingProductBarcode,name=$("productName").value.trim(),price=$("productPrice").value.trim(),expiry=$("productExpiry").value;
+ if(!code&&!name){alert("نام محصول را وارد کنید");return}
  if(!price||!Number.isFinite(Number(price))||Number(price)<0){alert("قیمت معتبر محصول را به تومان وارد کنید");return}
- products.push({name,barcode:code,price:Number(price),date:new Date().toLocaleDateString("fa-IR")});save();
- $("barcode").value="";$("productName").value="";$("productPrice").value="";
+ products.push({name,barcode:code,price:Number(price),expiry:expiry,createdAt:new Date().toLocaleDateString("fa-IR")});
+ save();
+ closeProductModal();
 }
 function render(){
- $("products").innerHTML=products.map(p=>'<div class="item"><strong>'+escapeHTML(p.name||"محصول بدون نام")+'</strong><br>بارکد: '+escapeHTML(p.barcode)+'<br><span class="item-price">'+(p.price!=null?Number(p.price).toLocaleString("fa-IR")+" تومان":"قیمت ثبت نشده")+'</span><br><small>'+escapeHTML(p.date||"")+'</small></div>').join("")||"هنوز محصولی ثبت نشده است."
+ $("products").innerHTML=products.map(p=>'<div class="item"><strong>'+escapeHTML(p.name||"محصول بدون نام")+'</strong><br><span class="item-price">'+(p.price!=null?Number(p.price).toLocaleString("fa-IR")+" تومان":"قیمت ثبت نشده")+'</span>'+(p.expiry?'<br><small>انقضا: '+escapeHTML(p.expiry)+'</small>':'')+'<br><small>ثبت: '+escapeHTML(p.createdAt||p.date||"")+'</small></div>').join("")||"هنوز محصولی ثبت نشده است."
 }
 applySettings();fillSettings();render();
 </script>
