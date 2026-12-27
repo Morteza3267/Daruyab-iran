@@ -1,0 +1,13 @@
+{
+  "name": "دارویاب ایران",
+  "short_name": "دارویاب",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f1f6f5",
+  "theme_color": "#087e70",
+  "icons": [
+    { "src": "./logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
