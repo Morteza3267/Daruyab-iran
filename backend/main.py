@@ -61,7 +61,7 @@ def startup():
 
 
 def clean_text(value):
-    return re.sub(r"\\s+", " ", value or "").strip()
+    return re.sub(r"\s+", " ", value or "").strip()
 
 
 def normalize_digits(value):
@@ -130,7 +130,7 @@ def parse_cards(html):
                 container = container.parent
         text = clean_text(container.get_text(" ", strip=True))
         match = re.search(
-            r"([0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬.]*)\\s*(تومان|ریال)",
+            r"([0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬.]*)\s*(تومان|ریال)",
             text
         )
         price = normalize_price(match.group(1)) if match else None
