@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#145a45">
+<title>دارویاب ایران</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f6f4;color:#20352d;font-family:Tahoma,Arial,sans-serif}
+header{background:#145a45;color:white;padding:22px 16px;text-align:center}
+header h1{margin:0 0 8px;font-size:25px}
+main{max-width:760px;margin:18px auto;padding:0 12px}
+.card{background:white;border-radius:14px;padding:16px;margin-bottom:15px;box-shadow:0 2px 9px #0001}
+h2{font-size:18px;margin:0 0 14px}
+input,button{font:inherit;padding:12px;border-radius:9px}
+input{width:100%;border:1px solid #ccd8d1;margin:6px 0 12px}
+button{border:0;background:#176b50;color:white;cursor:pointer;margin:4px}
+button.secondary{background:#526b61}
+button.danger{background:#a33d3d}
+.product{border:1px solid #e1e9e4;border-radius:10px;padding:12px;margin:10px 0}
+.price{font-size:20px;font-weight:bold;color:#145a45}
+.small{font-size:12px;color:#66766e}
+#reader{width:100%;margin-top:12px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+<h1>دارویاب ایران</h1>
+<div>ثبت و پیگیری قیمت محصولات دارویی و مکمل</div>
+</header>
+
+<main>
+<section class="card">
+<h2>ثبت محصول جدید</h2>
+<input id="name" placeholder="نام محصول">
+<input id="barcode" placeholder="بارکد محصول">
+<input id="price" type="number" min="0" placeholder="قیمت به تومان">
+<button onclick="addProduct()">ثبت محصول</button>
+<button class="secondary" onclick="scanStart()">اسکن بارکد با دوربین</button>
+<div id="reader"></div>
+<p class="small">قیمت‌ها فعلاً باید دستی ثبت شوند؛ دریافت خودکار قیمت از داروکده هنوز فعال نیست.</p>
+</section>
+
+<section class="card">
+<h2>جست‌وجوی محصولات</h2>
+<input id="search" placeholder="نام محصول یا بارکد..." oninput="showProducts()">
+<div id="products"></div>
+</section>
+
+<section class="card">
+<h2>ابزارها</h2>
+<button class="secondary" onclick="notifyPermission()">فعال‌سازی اعلان تغییر قیمت</button>
+<button class="secondary" onclick="exportCSV()">خروجی اکسل (CSV)</button>
+<button class="secondary" onclick="searchDarukade()">جست‌وجو در داروکده</button>
+<p class="small">اطلاعات ثبت‌شده روی همین دستگاه ذخیره می‌شود. برای بررسی تغییر قیمت، قیمت جدید را ثبت کن. اعلان پس‌زمینه و بررسی خودکار ۲۴ ساعته هنوز فعال نیست.</p>
+</section>
+</main>
+
+<script>
+let items = JSON.parse(localStorage.getItem("daruyab_items") || "[]");
+
+function save(){
+ localStorage.setItem("daruyab_items",JSON.stringify(items));
+ showProducts();
+}
+
+function addProduct(){
+ const name=document.getElementById("name").value.trim();
+ const barcode=document.getElementById("barcode").value.trim();
+ const price=Number(document.getElementById("price").value);
+
+ if(!name || !price || price<0){
+  alert("نام و قیمت معتبر محصول را وارد کن.");
+  return;
+ }
+
+ const old=items.find(x=>(barcode && x.barcode===barcode) || x.name.toLowerCase()===name.toLowerCase());
+ const date=new Date().toLocaleString("fa-IR");
+
+ if(old){
+  if(old.price!==price){
+   old.history=old.history||[];
+   old.history.push({price:old.price,date:old.date});
+   old.price=price;
+   old.date=date;
+   alert("قیمت محصول تغییر کرد و ذخیره شد.");
+   if(Notification.permission==="granted"){
+    new Notification("تغییر قیمت محصول",{body:name+" - "+price.toLocaleString("fa-IR")+" تومان"});
+   }
+  }else{
+   alert("این محصول با همین قیمت قبلاً ثبت شده است.");
+  }
+ }else{
+  items.push({name,barcode,price,date,history:[]});
+  alert("محصول ثبت شد.");
+ }
+
+ document.getElementById("name").value="";
+ document.getElementById("barcode").value="";
+ document.getElementById("price").value="";
+ save();
+}
+
+function showProducts(){
+ const q=document.getElementById("search").value.trim().toLowerCase();
+ const area=document.getElementById("products");
+ area.innerHTML="";
+ const found=items.filter(x=>x.name.toLowerCase().includes(q)||(x.barcode||"").includes(q));
+
+ if(!found.length){
+  area.textContent="محصولی پیدا نشد.";
+  return;
+ }
+
+ found.forEach(x=>{
+  const div=document.createElement("div");
+  div.className="product";
+  const title=document.createElement("b");
+  title.textContent=x.name;
+  const price=document.createElement("div");
+  price.className="price";
+  price.textContent=x.price.toLocaleString("fa-IR")+" تومان";
+  const info=document.createElement("div");
+  info.className="small";
+  info.textContent="بارکد: "+(x.barcode||"ثبت نشده")+" | آخرین ثبت: "+x.date;
+  const history=document.createElement("div");
+  history.className="small";
+  history.textContent="تعداد تغییرات ثبت‌شده: "+(x.history||[]).length;
+  const del=document.createElement("button");
+  del.className="danger";
+  del.textContent="حذف محصول";
+  del.onclick=()=>{if(confirm("این محصول حذف شود؟")){items=items.filter(y=>y!==x);save();}};
+  div.append(title,price,info,history,del);
+  area.appendChild(div);
+ });
+}
+
+async function notifyPermission(){
+ if(!("Notification" in window)){alert("اعلان در این مرورگر پشتیبانی نمی‌شود.");return;}
+ const result=await Notification.requestPermission();
+ alert(result==="granted"?"اعلان‌ها فعال شدند.":"اجازه اعلان داده نشد.");
+}
+
+function exportCSV(){
+ let rows=[["نام محصول","بارکد","قیمت تومان","تاریخ ثبت"]];
+ items.forEach(x=>rows.push([x.name,x.barcode||"",x.price,x.date]));
+ const csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");
+ const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;a.download="daruyab-products.csv";a.click();
+ URL.revokeObjectURL(url);
+}
+
+function searchDarukade(){
+ const q=document.getElementById("search").value.trim();
+ if(!q){alert("ابتدا نام محصول را در قسمت جست‌وجو وارد کن.");return;}
+ window.open("https://www.google.com/search?q="+encodeURIComponent("site:darukade.com "+q),"_blank");
+}
+
+let scanner=null;
+async function scanStart(){
+ const area=document.getElementById("reader");
+ area.innerHTML="";
+ if(!window.Html5Qrcode){
+  const script=document.createElement("script");
+  script.src="https://unpkg.com/html5-qrcode";
+  script.onload=startScanner;
+  script.onerror=()=>alert("کتابخانه اسکن بارگذاری نشد. اینترنت را بررسی کن.");
+  document.head.appendChild(script);
+ }else startScanner();
+}
+
+function startScanner(){
+ scanner=new Html5Qrcode("reader");
+ scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:230,height:130}},
+  code=>{
+   document.getElementById("barcode").value=code;
+   scanner.stop().then(()=>{document.getElementById("reader").innerHTML="";});
+  },
+  ()=>{}
+ ).catch(()=>alert("دسترسی دوربین ممکن نشد. اجازه استفاده از دوربین را بررسی کن."));
+}
+
+showProducts();
+</script>
+</body>
+</html>
