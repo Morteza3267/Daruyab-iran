@@ -451,7 +451,7 @@ function switchAppTab(which){
 async function searchDarukade(){
  const q=$("darukadeQuery").value.trim(),host=$("darukadeResults");
  if(q.length<2){host.innerHTML='<div class="search-result-empty">حداقل دو حرف از نام محصول را وارد کن.</div>';return}
- const apiBase=localStorage.getItem("daruyabApiBaseUrl")||"";
+ const apiBase=localStorage.getItem("daruyabApiBaseUrl")||"https://daruyab-iran-api.onrender.com";
  if(!apiBase){host.innerHTML='<div class="search-result-empty">اتصال سرور هنوز تنظیم نشده است. پس از راه‌اندازی API رایگان، این بخش نتایج آنلاین داروکده را نمایش می‌دهد.</div>';return}
  const btn=$("darukadeSearchBtn");btn.disabled=true;btn.textContent="در حال جست‌وجو…";
  host.innerHTML='<div class="search-result-empty">در حال بررسی داروکده…</div>';
@@ -491,7 +491,7 @@ async function searchProduct(){
  if(matches.length){
   host.innerHTML=matches.map(p=>'<div class="search-result-card"><strong>'+escapeHTML(p.name||"محصول بدون نام")+'</strong><br><span class="item-price result-number">'+(p.price!=null?Number(p.price).toLocaleString("fa-IR")+" تومان":"قیمت ثبت نشده")+'</span>'+(p.expiry?'<br>تاریخ انقضا: '+escapeHTML(p.expiry):'<br>تاریخ انقضا ثبت نشده')+'<br><small>این محصول در فهرست همین دستگاه ذخیره شده است.</small></div>').join("");
  }
- const apiBase=localStorage.getItem("daruyabApiBaseUrl")||"";
+ const apiBase=localStorage.getItem("daruyabApiBaseUrl")||"https://daruyab-iran-api.onrender.com";
  if(apiBase){
   host.insertAdjacentHTML("beforeend",'<div class="search-result-empty">در حال دریافت قیمت از داروکده…</div>');
   try{
